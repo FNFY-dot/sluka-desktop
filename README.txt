@@ -1,4 +1,4 @@
-Sluka Desktop 0.16.3 for Windows
+Sluka Desktop 0.16.4 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -7,6 +7,20 @@ subtitles and word cards inside mpv, its words in Anki's review screen,
 and its subtitle box floating over any other program -- with the text of
 the game you are playing in it.
 It is the app made for Tails, with Windows' ways in place of Linux's.
+
+New in 0.16.4:
+
+- The Screen tab can show Sluka in screenshots and recordings (for a
+  stream) while it reads the screen: "Show Sluka in screenshots and
+  recordings" in its Reading settings.  Off, as before, Sluka's windows
+  are left out of them while the screen is read.  On, keep them off the
+  box, or their words are read back.
+- The Screen tab has Sluka Vision's two keys: pause the game (Alt+P, its
+  box read as it stands -- a cutscene's line that goes by too fast stays
+  on the screen to be read) and freeze the line (Alt+F: the box read now,
+  and that line kept on the floating subtitles while the game goes on).
+  The same key again lets go.
+- Everything else is as in 0.16.3 (the add-on only says 0.16.4).
 
 New in 0.16.3:
 
@@ -532,7 +546,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.16.3.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.16.4.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -586,9 +600,9 @@ text from, say -- nothing is changed, and Setup says to close it and try
 again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
-Coming from 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0, 0.13.0,
+Coming from 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0, 0.13.0,
 0.12.5, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0 or 0.11.0: the new Setup offers "Update
-Sluka Desktop to 0.16.3" on its page after the licence agreement.  From
+Sluka Desktop to 0.16.4" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -1172,6 +1186,14 @@ and held again whenever the Screen tab is chosen.
                             menu, a sign -- read once into the floating
                             subtitles; the game's own box stays as it was
     Start or stop reading   as "Stop", and back
+    Pause the game          (Alt+P, as it comes) the game held where it
+                            is -- a cutscene's line too -- and its box read
+                            as it stands; again: the game goes on.  A game
+                            run as administrator, or guarded by an
+                            anti-cheat, cannot be: use the freeze key
+    Freeze the line         (Alt+F, as it comes) the box read now, and that
+                            line kept on the floating subtitles, new ones
+                            not taken, the game going on; again: read on
 
 - A key is one with Ctrl, Alt or Win -- Ctrl+Shift+R, Alt+F2 -- or one of
   those that type nothing: F1 to F11, F13 to F24, Pause, Scroll Lock,
@@ -1209,6 +1231,11 @@ Reading settings:
                           and recordings (not every game draws one: the
                           screen is read where it does not, and the menu
                           says so).
+    Show Sluka in screenshots and recordings
+                          for a stream: Sluka's windows stay in pictures of
+                          the screen while it is read too.  Keep them off
+                          the box (the floating subtitles above or below
+                          it), or their words are read back.
     Windows' OCR reads    the language, among those Windows has the OCR of.
 
 While a box is read off the screen, Sluka's own windows -- the floating
@@ -1216,7 +1243,8 @@ subtitles included -- are left out of every picture of the screen, so that
 the subtitles are never read back, and a box behind Sluka's window is read
 all the same: screenshots and recordings made meanwhile do not show them
 either (they still show on the screen).  To have them in your recordings,
-read the game's own window ("What is read"): nothing of Sluka's is in that
+tick "Show Sluka in screenshots and recordings", or read the game's own
+window ("What is read"): nothing of Sluka's is in that
 picture, so nothing needs leaving out (only while a box is dragged).
 Windows before Windows 10 2004 cannot leave windows out: there Sluka's
 windows step aside while the box is dragged, and reading waits while Sluka
@@ -1720,6 +1748,11 @@ Tested on Linux, with the same code that runs on Windows:
   out of its file by the extension's own reader, padded as a subtitle's.
   The bar's and Sluka Vision's Anki key, by a click and by its key; mpv's,
   drawn, pressed, with the file, its sound track and the frame.
+- (New in 0.16.4) The Screen tab's pause and freeze keys and its "Show
+  Sluka in screenshots and recordings", against the stand-in screen
+  reader: the game paused and let go of (by the key, the tab left, an app
+  that ended), the line kept and let go of, Sluka's windows in and out of
+  the pictures.  Not tried on a real game here.
 - (New in 0.16.3) The game controller: the engine against the
   extension's own layouts and hold buttons (lib/pad.js, Settings' own
   defaults and changes to them, its switch), each press named as SlukaCC
@@ -1916,7 +1949,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.16.3.exe --headless find
+      .\Sluka-Desktop-Setup-0.16.4.exe --headless find
 - (New in 0.12.0) Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -2127,7 +2160,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.16.3.exe --headless find
+      .\Sluka-Desktop-Setup-0.16.4.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2225,8 +2258,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.16.3.exe --headless license
+    .\Sluka-Desktop-Setup-0.16.4.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.16.3.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.16.4.exe --headless install --accept-license

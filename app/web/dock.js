@@ -277,7 +277,7 @@
   const READER_NAMES = { builtin: 'Sluka’s own OCR', windows: 'Windows’ OCR', lens: 'Google Lens' };
   /** The Screen tab's keys (hotkeys.py's actions), in the order shown. */
   const KEY_ACTIONS = [['read', 'Read the box now'], ['select', 'Select the text box'], ['once', 'Read a box once'],
-    ['toggle', 'Start or stop reading']];
+    ['toggle', 'Start or stop reading'], ['pause', 'Pause the game: on or off'], ['freeze', 'Freeze the line: on or off']];
   /** Sluka Vision's readers, Google Lens first (the best at a whole window), and its keys (vision.py's). */
   const VISION_READERS = [
     ['lens', 'Google Lens — online (best)'], ['builtin', 'Sluka’s own — offline'],
@@ -782,6 +782,8 @@
       chooser('What is read', 'The game’s own window: Sluka’s windows show in screenshots and recordings (not every game gives a '
         + 'picture of its own window)', 'ocr_capture',
         [['screen', 'What the screen shows'], ['window', 'The game’s own window']]),
+      option('Show Sluka in screenshots and recordings', 'For a stream: Sluka’s windows stay in them while the screen is '
+        + 'read too. Keep them off the box, or their words are read back', 'ocr_in_pictures'),
       ui.langField);
     const screenLog = el('details', { class: 'more' }, el('summary', { text: 'What the screen reader says' }), ui.logs[1]);
     // The keys: pressed in the game, they do what the buttons here do.
@@ -1195,13 +1197,17 @@
     if (notes.some(([, tone]) => tone === 'bad')) ui.keysNote.dataset.tone = 'bad';
     else delete ui.keysNote.dataset.tone;
     const ownWindow = (set.ocr_capture || 'screen') === 'window' && sc.target?.how !== 'screen';
-    ui.screenHint.textContent = sc.excluded === false
+    const paused = sc.paused ? 'The game is paused (the pause key again: it goes on). ' : '';
+    const frozen = sc.frozen ? 'The line is frozen (the freeze key again: read on). ' : '';
+    ui.screenHint.textContent = paused + frozen + (set.ocr_in_pictures
+      ? 'Sluka’s windows show in screenshots and recordings, as asked: keep them off the box, or their words are read back.'
+      : sc.excluded === false
       ? 'Windows here cannot leave Sluka’s windows out of the pictures of the screen (Windows 10 2004 or later can): keep them off '
         + 'the box, or read the game’s own window (Reading settings).'
       : ownWindow
         ? 'The game’s own window is read: Sluka’s windows, the floating subtitles too, show in screenshots and recordings.'
         : 'While a box is read off the screen, Sluka’s own windows are left out of screenshots and recordings, so that the floating '
-          + 'subtitles are never read back. To have them in your recordings, read the game’s own window (Reading settings).';
+          + 'subtitles are never read back. To have them in your recordings, read the game’s own window (Reading settings).');
   }
 
   /** The Sluka Vision tab: the reader, the window read and what was read, the keys. */

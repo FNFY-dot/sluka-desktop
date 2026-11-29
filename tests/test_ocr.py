@@ -747,7 +747,8 @@ def test_keys_from_the_game(app, keys):
     assert ask(gt, "ocr-key", {"action": "read", "vk": 0x52, "ctrl": True, "shift": True}) == {"ok": True, "key": "Ctrl+Shift+R"}
     assert ask(gt, "ocr-key", {"action": "once", "vk": 0x77}) == {"ok": True, "key": "F8"}
     assert ask(gt, "ocr-key", {"action": "toggle", "vk": 0x50, "alt": True, "shift": True}) == {"ok": True, "key": "Alt+Shift+P"}
-    assert set(keys.held) == {"Ctrl+Shift+S", "Ctrl+Shift+R", "F8", "Alt+Shift+P"}
+    # (and the pause and freeze keys, Sluka Vision's own, as they come)
+    assert set(keys.held) == {"Ctrl+Shift+S", "Ctrl+Shift+R", "F8", "Alt+Shift+P", "Alt+P", "Alt+F"}
     state = screen_state(gt)["keys"]
     assert state["read"] == {"key": "Ctrl+Shift+R", "error": "", "held": True, "note": ""}
     assert gt.settings["ocr_key_once"] == "F8"
@@ -762,7 +763,7 @@ def test_keys_from_the_game(app, keys):
     ask(gt, "ocr-keys-listen", {"on": True})
     assert keys.held == {} and screen_state(gt)["listening"]
     ask(gt, "ocr-keys-listen", {"on": False})
-    assert len(keys.held) == 4
+    assert len(keys.held) == 6
 
     # In the game: the box selected...
     ocr.screen.text(BOX, DIALOGUE)
@@ -797,7 +798,7 @@ def test_keys_from_the_game(app, keys):
     ask(gt, "mode", {"mode": "clipboard"})
     assert keys.held == {}
     ask(gt, "mode", {"mode": "screen"})
-    assert set(keys.held) == {"Ctrl+Shift+S", "Ctrl+Shift+R", "Alt+Shift+P"}
+    assert set(keys.held) == {"Ctrl+Shift+S", "Ctrl+Shift+R", "Alt+Shift+P", "Alt+P", "Alt+F"}
 
 
 def test_keys_where_there_are_none(app):
@@ -807,3 +808,66 @@ def test_keys_where_there_are_none(app):
     answer = ask(gt, "ocr-key", {"action": "read", "vk": 0x52, "ctrl": True, "shift": True})
     assert answer == {"ok": False, "error": "Ctrl+Shift+R: keys that work in every program are Windows'. Choose another key."}
     assert gt.settings["ocr_key_read"] == ""
+
+
+def test_the_game_paused_and_the_line_frozen_from_the_screen_tab(app, keys):
+    """As Sluka Vision's: the pause key holds the game where it is and reads its box as it stands; the freeze key
+    reads the box now and keeps that line, new ones not taken; both let go of by the key again, or the tab left."""
+    ocr, procs, host = app.ocr, app.procs, app.host
+    procs.paused, procs.pause_log = [], []
+    gt = app.build()
+    ask(gt, "mode", {"mode": "screen"})
+    wait_for(lambda: screen_state(gt)["running"])
+    # Nothing read yet: said.
+    press(gt, keys, "Alt+P")
+    wait_for(lambda: any("select the text box first" in line[2] for line in ask(gt, "state")["log"]))
+    ocr.screen.text(BOX, DIALOGUE)
+    ocr.screen.put(select=[100, 400, 700, 510])
+    assert ask(gt, "ocr-select") == {"ok": True}
+    wait_for(lambda: host.bar.lines == ["今日はいい天気ですね散歩に行こうか"])
+    # Paused, the box read as it stands.
+    press(gt, keys, "Alt+P")
+    wait_for(lambda: screen_state(gt)["paused"])
+    assert procs.paused == [4242]
+    wait_for(lambda: len(host.bar.lines) == 2)
+    assert json.loads((app.config.data_dir / "screen-paused.json").read_text())["pid"] == 4242
+    press(gt, keys, "Alt+P")
+    wait_for(lambda: not screen_state(gt)["paused"])
+    assert procs.paused == [] and not (app.config.data_dir / "screen-paused.json").exists()
+    # Frozen: the next reading kept, the ones after it not taken.
+    press(gt, keys, "Alt+F")
+    wait_for(lambda: screen_state(gt)["frozen"] and len(host.bar.lines) == 3)
+    ocr.screen.text(BOX, [(10, 10, 300, 36, "次の字幕")])
+    time.sleep(2.5)
+    assert "次の字幕" not in host.bar.lines
+    press(gt, keys, "Alt+F")
+    wait_for(lambda: host.bar.lines[-1:] == ["次の字幕"])
+    assert not screen_state(gt)["frozen"]
+    # A game the pause key holds is let go of as the tab is left; and one left paused by an app that ended, at start.
+    press(gt, keys, "Alt+P")
+    wait_for(lambda: procs.paused == [4242])
+    ask(gt, "mode", {"mode": "clipboard"})
+    assert procs.paused == []
+    (app.config.data_dir / "screen-paused.json").write_text('{"pid": 5555, "started": 9}')
+    app.build()
+    assert ("left", 5555, 9) in procs.pause_log
+
+
+def test_sluka_shown_in_screenshots_and_recordings_where_asked(app):
+    """For a stream: Sluka's windows stay in pictures of the screen while its box is read off the screen too."""
+    ocr, procs, host = app.ocr, app.procs, app.host
+    gt = app.build()
+    assert ask(gt, "mode", {"mode": "screen"})["ok"]
+    wait_for(lambda: screen_state(gt)["engines"])
+    ocr.screen.text(BOX, DIALOGUE)
+    ocr.screen.put(select=[100, 400, 700, 510])
+    assert ask(gt, "ocr-select") == {"ok": True}
+    wait_for(lambda: host.bar.lines == ["今日はいい天気ですね散歩に行こうか"])
+    assert procs.left_out == {9: True, 8: True}
+    ask(gt, "settings", {"settings": {"ocr_in_pictures": True}})
+    wait_for(lambda: procs.left_out == {9: False, 8: False})
+    time.sleep(2.5)
+    assert procs.left_out == {9: False, 8: False}
+    ask(gt, "settings", {"settings": {"ocr_in_pictures": False}})
+    wait_for(lambda: procs.left_out == {9: True, 8: True})
+    assert ask(gt, "ocr-stop") == {"ok": True}

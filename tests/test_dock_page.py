@@ -405,8 +405,9 @@ def test_keys_for_the_screen(browser, site):
     keys = panel.locator("[data-pane='screen'] .keys")
     keys.wait_for()
     assert keys.locator(".keyrow > span").all_inner_texts() == ["Read the box now", "Select the text box", "Read a box once",
-                                                                "Start or stop reading"]
-    assert keys.locator(".key").all_inner_texts() == ["Set a key"] * 4
+                                                                "Start or stop reading", "Pause the game: on or off",
+                                                                "Freeze the line: on or off"]
+    assert keys.locator(".key").all_inner_texts() == ["Set a key"] * 6
     assert "the game too" in keys.locator(".keyshead").inner_text()
     read = panel.get_by_role("button", name="Key: Read the box now")
     read.click()

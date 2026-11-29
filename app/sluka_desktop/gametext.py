@@ -71,11 +71,14 @@ DEFAULTS = {
     "ocr_furigana": True,       # the small kana that tell a word's reading left out
     "ocr_capture": "screen",    # what is read: what the screen shows there, or the game's window itself
     "ocr_front": True,          # read only while the game (or Sluka) is in front
+    "ocr_in_pictures": False,   # Sluka's windows left in screenshots and recordings while the screen is read too
     # Keys that work in every program, the game too, while the Screen tab is chosen ("Ctrl+Shift+R"; "": none)
     "ocr_key_read": "",         # read the box now
     "ocr_key_select": "",       # select the text box
     "ocr_key_once": "",         # drag a box, read it once
     "ocr_key_toggle": "",       # start or stop reading
+    "ocr_key_pause": "Alt+P",   # the game paused, the box read as it stands: on or off (as Sluka Vision's)
+    "ocr_key_freeze": "Alt+F",  # the box read now, and that line kept, new ones not taken: on or off
     # Sluka Vision (vision.py): the whole window, its words laid over it
     "vision_engine": "lens",    # which reader: vision.READERS (Google Lens, the best at a whole window)
     "vision_auto": True,        # read again by itself as what the window shows changes and settles

@@ -22,8 +22,13 @@ Sluka's window is read all the same.  While the game's own window is read, they 
 picture, and screenshots and recordings show them.
 
 Keys that work in every program, the game too (hotkeys.py), do from the game what the Screen tab's buttons do: read
-the box now, select the text box, read a box once (dragged, read, and forgotten), start or stop reading.  They are
-held while the Screen tab is chosen.
+the box now, select the text box, read a box once (dragged, read, and forgotten), start or stop reading -- and, as
+Sluka Vision's: pause the game where it is, its box read as it stands (a cutscene's line that goes by too fast stays
+there to be read), and freeze the line, the box read now and that line kept on the floating subtitles, the game going
+on.  They are held while the Screen tab is chosen.
+
+"Show Sluka in screenshots and recordings" (ocr_in_pictures) keeps Sluka's windows in them while the screen is read
+too -- for a stream --, the box then to be kept clear of them, or it would read their words back.
 """
 
 from __future__ import annotations
@@ -108,6 +113,8 @@ BAR_CLASS = "SlukaDesktopBar"
 RESTARTS_MOST = 3
 #: The keys of the Screen tab: each action's setting.
 KEY_SETTINGS = {action: f"ocr_key_{action}" for action in hotkeys.ACTIONS}
+#: The game the pause key paused, written down: let go of at the next start if the app ended meanwhile.
+PAUSED_FILE = "screen-paused.json"
 #: How long the menu may wait for a key to be pressed (the keys are let go of meanwhile).
 LISTEN_SECONDS = 30.0
 
@@ -164,6 +171,10 @@ class ScreenText:
         self.last = {"text": "", "engine": "", "ms": 0, "at": 0.0, "lines": 0}
         #: The games told (once a run) that the screen has to be read for them: their own window's picture is frozen.
         self._told_frozen: set[str] = set()
+        #: The game paused by the pause key (winproc's Paused), and the line frozen: "" (no), "wait" (the next reading
+        #: is the one kept), "held" (kept: new readings not taken).
+        self._paused = None
+        self.frozen = ""
         self._active = False
         self._held: dict[str, int] = {}
         self._excluded: list[int] = []
@@ -179,6 +190,7 @@ class ScreenText:
         self.listening: float = 0.0
         #: A box dragged to be read once: waiting for its reading.
         self._once_pending = False
+        self._resume_left()
 
     # ------------------------------------------------------------------ kept between starts
 
@@ -240,6 +252,7 @@ class ScreenText:
         if selecting is not None:
             self._step_back(selecting)
         self.keys.clear()
+        self._let_go()
         self._stop_runner()
         self._exclude(False)
         self.g._changed()
@@ -453,6 +466,9 @@ class ScreenText:
                 return False
             if self.selecting is not None or self._once_pending:
                 return True
+            # Shown in screenshots and recordings, as asked (a stream): the box is to be kept clear of them.
+            if self.g.settings.get("ocr_in_pictures"):
+                return False
             target = self.target
             return (target is not None and target.get("state") in ("starting", "watching")
                     and (self.g.settings.get("ocr_capture") == "screen" or target.get("how") == "screen"))
@@ -677,6 +693,139 @@ class ScreenText:
             answer = self.stop() if reading else self.start()
             if not answer.get("ok"):
                 self.g.note(answer.get("error") or "Nothing could be read.", "warn")
+        elif action == "pause":
+            answer = self.toggle_pause()
+            if not answer.get("ok"):
+                self.g.note(answer.get("error") or "The game could not be paused.", "warn")
+        elif action == "freeze":
+            answer = self.toggle_freeze()
+            if not answer.get("ok"):
+                self.g.note(answer.get("error") or "The line could not be frozen.", "warn")
+
+    # ------------------------------------------------------------------ the game paused, the line frozen (as Sluka Vision's)
+
+    def _reading(self):
+        with self._lock:
+            target, runner = self.target, self.runner
+        if target is None or runner is None or target.get("state") not in ("starting", "watching"):
+            return None, None
+        return target, runner
+
+    def toggle_pause(self) -> dict:
+        """The pause key: the game held where it is (its threads stopped, as Sluka Vision's "Pause the game"), and its
+        box read as it stands -- a cutscene's line that goes by too fast stays on the screen to be read.  Again: on."""
+        with self._lock:
+            paused = self._paused
+        if paused is not None:
+            self._resume_game()
+            self.g.note("The game goes on.")
+            self.g._changed()
+            return {"ok": True, "paused": False}
+        target, runner = self._reading()
+        if target is None:
+            return {"ok": False, "error": "Nothing is being read: select the text box first."}
+        pid = int(target.get("pid") or 0)
+        pause = getattr(self.procs, "pause", None)
+        own = int(getattr(self.procs, "own_pid", 0) or os.getpid())
+        name = target.get("title") or target.get("exe") or "The game"
+        if not pid or pid == own or pause is None:
+            return {"ok": False, "error": "Windows here cannot pause a program." if pause is None else "No game to pause."}
+        try:
+            paused, why = pause(pid)
+        except Exception as err:
+            log.exception("the game could not be paused")
+            paused, why = None, str(err)
+        if paused is None:
+            if why == "admin":
+                return {"ok": False, "error": f"Windows does not let Sluka pause {name}: it runs as administrator, or an "
+                                              "anti-cheat guards it.  Freeze the line instead."}
+            return {"ok": False, "error": f"{name} could not be paused ({why})."}
+        with self._lock:
+            self._paused = paused
+        self._write_paused(paused)
+        runner.once()
+        self.g.note(f"{name}: paused, its box read as it stands. The pause key again: it goes on.")
+        self.g._changed()
+        return {"ok": True, "paused": True}
+
+    def toggle_freeze(self) -> dict:
+        """The freeze key: the box read now, and that line kept on the floating subtitles, new readings not taken while
+        the game goes on.  Again: read on."""
+        with self._lock:
+            frozen = self.frozen
+        if frozen:
+            with self._lock:
+                self.frozen = ""
+            self.g.note("The line is let go of: the box is read on.")
+            target, runner = self._reading()
+            if runner is not None:
+                runner.once()
+            self.g._changed()
+            return {"ok": True, "frozen": False}
+        target, runner = self._reading()
+        if target is None:
+            return {"ok": False, "error": "Nothing is being read: select the text box first."}
+        with self._lock:
+            self.frozen = "wait"
+        runner.once()
+        self.g.note("The line is frozen: the next reading stays on the floating subtitles. The freeze key again: read on.")
+        self.g._changed()
+        return {"ok": True, "frozen": True}
+
+    def _let_go(self) -> None:
+        """No game left paused, no line frozen (the tab left, the reading stopped, the window gone)."""
+        with self._lock:
+            self.frozen = ""
+        self._resume_game()
+
+    def _resume_game(self) -> None:
+        with self._lock:
+            paused, self._paused = self._paused, None
+        if paused is None:
+            return
+        try:
+            done = paused.resume()
+        except Exception:
+            log.exception("the game could not be let go")
+            done = False
+        if not done:
+            self.g.note("The game may still be paused: Windows did not say it goes on.", "warn")
+        try:
+            (Path(self.config.data_dir) / PAUSED_FILE).unlink()
+        except OSError:
+            pass
+
+    def _write_paused(self, paused) -> None:
+        path = Path(self.config.data_dir) / PAUSED_FILE
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"pid": int(paused.pid), "started": int(getattr(paused, "started", 0) or 0)}),
+                            encoding="utf-8")
+        except OSError:
+            log.warning("where the paused game is could not be written down")
+
+    def _resume_left(self) -> None:
+        """A game left paused by an app that ended without letting it go: let go of now (where it is the same program)."""
+        path = Path(self.config.data_dir) / PAUSED_FILE
+        try:
+            left = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        try:
+            path.unlink()
+        except OSError:
+            pass
+        resume = getattr(self.procs, "resume_left", None)
+        try:
+            pid, started = int(left.get("pid") or 0), int(left.get("started") or 0)
+        except (TypeError, ValueError, AttributeError):
+            return
+        if resume is not None and pid:
+            try:
+                if resume(pid, started):
+                    log.info("a game the Screen tab had paused (process %s) goes on again", pid)
+            except Exception:
+                log.exception("a game left paused could not be let go")
 
     # ------------------------------------------------------------------ reading
 
@@ -714,6 +863,10 @@ class ScreenText:
         with self._lock:
             if self.target is None or not self._active or not text:
                 return
+            if self.frozen == "held":
+                return  # (the line frozen: kept as it is)
+            if self.frozen == "wait":
+                self.frozen = "held"
             self.last = {"text": text[:500], "engine": str(event.get("engine") or ""), "ms": int(event.get("ms") or 0),
                          "at": round(time.time(), 3), "lines": int(event.get("lines") or 0)}
             self.target["error"] = ""
@@ -732,6 +885,8 @@ class ScreenText:
                 target["state"] = "stopped"
         if why == "gone":
             self.g.note(f"{target.get('title') or 'The window'} has closed: its box is read again when it is back.")
+        if why in ("gone", "unavailable", "error"):
+            self._let_go()
         self._exclude(self._exclusion_wanted())
         self.g._changed()
 
@@ -754,6 +909,7 @@ class ScreenText:
                 self._held[target["key"]] = target["pid"]
         if runner is not None:
             runner.halt()
+        self._let_go()
         self._exclude(False)
         self.g.note("Reading the box stopped.")
         self.g._changed()
@@ -798,6 +954,12 @@ class ScreenText:
             self.check()
         if any(before.get(name) != after.get(name) for name in KEY_SETTINGS.values()):
             self._apply_keys()
+        if bool(before.get("ocr_in_pictures")) != bool(after.get("ocr_in_pictures")):
+            target, _runner = self._reading()
+            if target is not None:
+                self._watch(target)  # (left out of the pictures, or back in them, and read accordingly)
+            else:
+                self._exclude(self._exclusion_wanted())
         keys = ("ocr_engine", "ocr_mode", "ocr_interval_ms", "ocr_lang", "ocr_vertical", "ocr_furigana", "ocr_capture",
                 "ocr_front")
         lens = before.get("lens_ok") != after.get("lens_ok") and after.get("ocr_engine") == "lens"
@@ -913,6 +1075,8 @@ class ScreenText:
                                   "note": hotkeys.altgr_note(str(self.g.settings.get(name) or ""))}
                          for action, name in KEY_SETTINGS.items()},
                 "listening": bool(self.listening),
+                "paused": self._paused is not None,
+                "frozen": bool(self.frozen),
             }
 
     def brief(self) -> dict:

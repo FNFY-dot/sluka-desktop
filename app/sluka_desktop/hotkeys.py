@@ -51,7 +51,8 @@ NAMES = {vk: name for name, vk in KEYS.items()}
 ALONE = frozenset([f"F{n}" for n in range(1, 25)] + ["Pause", "ScrollLock", "PrintScreen", "Insert"])
 #: What can be done with a key, and what the menu calls it.
 ACTIONS = {"read": "Read the box now", "select": "Select the text box", "once": "Read a box once",
-           "toggle": "Start or stop reading"}
+           "toggle": "Start or stop reading", "pause": "Pause the game: on or off",
+           "freeze": "Freeze the line: on or off"}
 
 
 class KeyError_(ValueError):
