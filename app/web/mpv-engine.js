@@ -821,8 +821,9 @@ async function lookup(player, m) {
   const key = String(m.key ?? '');
   const i = Number(m.tok) - 1;
   const mine = player.line?.id === m.id && player.line.toks[i]?.key === key;
-  // A click on a new word files it at level 1, as a click does in Sluka's pages (its own setting says whether).
-  if (m.pin && mine && !player.line.toks[i].g && settings.autoLingqOnClick !== false && L.vocab.get(key) === STATUS.NEW) {
+  // A click on a new word files it at level 1, as a click does in Sluka's pages (its own setting says whether) --
+  // and so does a controller's step onto it, as SlukaCC's arrows open a word (content/reader.js lineStep).
+  if ((m.pin || m.step === true) && mine && !player.line.toks[i].g && settings.autoLingqOnClick !== false && L.vocab.get(key) === STATUS.NEW) {
     await grade(player, { key, text: m.text, status: STATUS.L1 });
   }
   const entry = await describe(L, key, String(m.text ?? ''), (mine && player.line.extra?.[i]) || {});
@@ -912,6 +913,9 @@ for (const [path, names] of Object.entries({
   '/lib/own-dicts/lead.js': ['leadWithSluka'],
   // The AI check (Settings → AI check), the panel's ✦.
   '/lib/ai-providers.js': ['aiCompanyOf'],
+  // A game controller's layouts (Settings → Game controller), for mpv and the floating subtitles.
+  '/lib/pad.js': ['PadHolds', 'layoutFor', 'scrollShare'],
+  '/lib/cc-shift.js': ['SHIFT_STEP_S'],
   '/lib/cloud-voice.js': ['cloudProvider', 'ownVoiceFor', 'ownWordVoiceFor', 'voiceNow', 'volumeOf'],
   '/content/anki-sentence.js': ['cardSentence'],
   '/offscreen/m4a.js': ['encodeClip'],
@@ -1712,6 +1716,126 @@ async function askAi(player, m) {
   });
 }
 
+// ------------------------------------------------------------ a game controller
+
+/*
+ * A controller's buttons, as the app reads them (pad.py): each going down and up,
+ * sent as a message of the player it is for -- an mpv player in front, or the
+ * floating subtitles over a game.  Named here as Sluka names them, by the layout
+ * for videos of Settings → Game controller (settings.pad, lib/pad.js), hold
+ * buttons and all, as SlukaCC's video has them (content/reader.js padPress); and
+ * the action sent on to the player, which does it as SlukaCC does (sluka.lua
+ * handlers.pad, bar.js onPad).  A held D-pad's repeats come from the app.
+ */
+const PAD_BUTTONS = new Set(['up', 'down', 'left', 'right', 'east', 'south', 'north', 'west', 'l', 'r', 'select', 'start', 'zl', 'zr', 'home']);
+/** Actions a held button does once (content/reader.js PAD_ONCE). */
+const PAD_ONCE = new Set(['playPause', 'bookReplay', 'cycleGrade', 'panelTall', 'panelPress', 'ccCondensed', 'ccWordBig']);
+/** What a word on the line can be done with: in mpv, and on the floating subtitles alike. */
+const PAD_WORDS = [
+  'next', 'prev', 'nextKnown', 'prevKnown', 'videoKnown', 'readKnown', 'videoExit', 'close', 'readClose', 'cycleGrade',
+  'level1', 'level2', 'level3', 'level4', 'known', 'ignore', 'forget', 'knowAllOnPage', 'say', 'askWord', 'translate',
+  'translateWord', 'ankiPick', 'ccWordBig', 'ccKeyPopup', 'panelScrollUp', 'panelScrollDown', 'panelTall', 'panelPrev',
+  'panelNext', 'panelPress',
+];
+/** And what only a video has. */
+const PAD_VIDEO = ['playPause', 'ccNext', 'ccPrev', 'ccReplay', 'ccAutoPause', 'ccToggle', 'ccEarlier', 'ccLater', 'ccSnapNext', 'ccSnapPrev'];
+const PAD_DOES = { mpv: new Set([...PAD_WORDS, ...PAD_VIDEO]), bar: new Set(PAD_WORDS) };
+/** The names Settings → Game controller gives the rest (dashboard.js KEY_LABELS, VIDEO_KEY_LABELS), for saying so. */
+const PAD_NAMES = {
+  ccPrevFrequent: 'Previous line or sentence with a frequent word', ccNextFrequent: 'Next line or sentence with a frequent word',
+  ccPrevNew: 'Previous line or sentence with a new or learning word', ccNextNew: 'Next line or sentence with a new or learning word',
+  ccTopFrequent: "Down the video's frequent words, most common first", ccTopFrequentBack: "Back up the video's frequent words",
+  ccMostSaid: 'Down the words in this video, most said first', ccMostSaidBack: 'Back up the words in this video',
+  ccWordAgain: 'Next line with the word you looked up',
+  ccPeek: 'Peek at a hidden or blurred line (sentence by sentence: the translation)',
+  ccPeekTranslation: 'Peek at the translation first, then the subtitle', ccPeekAll: 'Peek at the subtitle and the translation together',
+  ccCondensed: 'Skip parts without subtitles', ccFocus: 'Colour new words: All, 0.25x, 0.5x, 1x, 2x, 4x, 8x',
+  ccWords: 'Words in this video, the arrows stepping through them while open', ccHideKnown: 'Hide lines you know',
+  ccCopyLine: 'Copy the line on screen', saySentence: 'Hear the sentence (cloud voice)',
+  toggleHighlights: 'Toggle highlights', readAloud: 'Read the page aloud (again: pause, and go on)',
+  ankiChoose: 'Add to Anki with the meanings you tick, in the order you tick them',
+  playPause: 'Play or pause the video', ccNext: 'Next line (sentence by sentence: the next sentence)',
+  ccPrev: 'Previous line (sentence by sentence: the previous sentence)', ccReplay: 'Replay this line',
+  ccAutoPause: 'Auto-pause after each line', ccToggle: 'Turn SlukaCC on or off',
+  ccEarlier: 'Subtitles earlier', ccLater: 'Subtitles later',
+  ccSnapPrev: 'Previous line starts now (subtitles later)', ccSnapNext: 'Next line starts now (subtitles earlier)',
+  pageDown: 'A screen down', pageUp: 'A screen up',
+};
+/** Where a press is said to do nothing, by the kind of player. */
+const PAD_NOT_HERE = { mpv: 'not in mpv', bar: 'not on the floating subtitles' };
+
+/*
+ * The app's own layout for mpv and the floating subtitles (padlayout.js), kept in the app's storage apart from
+ * Sluka's settings, in place of Sluka's layout for videos; its hold buttons are Sluka's.
+ */
+const PADS = await import(new URL('padlayout.js', import.meta.url).href).catch(() => null);
+let padStored = null;
+async function padOwn() {
+  if (padStored) return padStored;
+  try {
+    padStored = { v: (await chrome.storage.local.get(PADS.STORE_KEY))[PADS.STORE_KEY] || {} };
+  } catch {
+    padStored = { v: {} };
+  }
+  return padStored;
+}
+try {
+  chrome.storage.onChanged.addListener((changes) => {
+    if (PADS && PADS.STORE_KEY in changes) padStored = { v: changes[PADS.STORE_KEY].newValue || {} };
+  });
+} catch {}
+
+/** A button down or up (repeat: held), from the app. */
+async function padPress(player, m) {
+  if (!A.PadHolds || !A.layoutFor) return;
+  const pad = PADS ? PADS.desktopPad(settings.pad, (await padOwn()).v) : settings.pad || {};
+  // Settings → Game controller's switch.
+  if (pad.on === false) return;
+  const button = String(m.button || '');
+  if (!PAD_BUTTONS.has(button)) return;
+  const own = player.pad || (player.pad = { holds: new A.PadHolds(), down: new Map() });
+  if (m.down === false) {
+    own.down.delete(button);
+    // A hold button tapped: its own action, from the layout of no hold (content/reader.js padRelease).
+    if (own.holds.up(button)) await padRun(player, A.layoutFor(pad, 'video')[button] || '', button, false);
+    return;
+  }
+  if (m.repeat) {
+    await padRun(player, own.down.get(button) || '', button, true);
+    return;
+  }
+  const { hold, slot } = own.holds.down(pad, button);
+  const action = hold ? '' : A.layoutFor(pad, 'video', slot)[button] || '';
+  own.down.set(button, action);
+  await padRun(player, action, button, false);
+}
+
+async function padRun(player, act, button, repeat) {
+  if (!act || (repeat && PAD_ONCE.has(act))) return;
+  const kind = kindOf(player);
+  const does = PAD_DOES[kind];
+  if (!does) return;
+  if (!does.has(act)) {
+    if (repeat) return;
+    const name = PAD_NAMES[act];
+    await send(player, { t: 'say', text: `${name ? S.T(name) : act}: ${PAD_NOT_HERE[kind]}`, seconds: 2.5 });
+    return;
+  }
+  const msg = { t: 'pad', act, button };
+  if (repeat) msg.repeat = true;
+  if (act === 'next' || act === 'prev' || act === 'nextKnown' || act === 'prevKnown' || act === 'ccKeyPopup') {
+    // SlukaCC's "Popup with the arrows": the small card, or the big window.
+    msg.big = (settings.cc?.keyPopup || 'small') === 'big';
+  }
+  if (act === 'panelScrollUp' || act === 'panelScrollDown') msg.share = A.scrollShare ? A.scrollShare(settings.pad, 'panel') : 0.5;
+  if (act === 'videoKnown' || act === 'readKnown') {
+    // SlukaCC's auto-resume: a video held at a line's end plays on once nothing new is left in it.
+    msg.resume = settings.cc?.autoResume !== false;
+  }
+  if (act === 'ccEarlier' || act === 'ccLater') msg.step = A.SHIFT_STEP_S || 0.25;
+  await send(player, msg);
+}
+
 // ------------------------------------------------------------ the questions, as they come
 
 /** Players whose script is of another version than this page: told once, and not served. */
@@ -1772,6 +1896,8 @@ async function handle({ player: key, msg }) {
   else if (msg.t === 'speak') speakWord(player, msg).catch(report);
   else if (msg.t === 'ask') askAi(player, msg).catch(report);
   else if (msg.t === 'open') openLink(player, msg).catch(report);
+  // A game controller's button, from the app (pad.py).
+  else if (msg.t === 'pad') await padPress(player, msg);
   // What is counted on Sluka's Home page (progress.js): an mpv player's look at itself, the floating subtitles' or
   // Sluka Vision's text put away or shown again, and how long a game was played (the app's play clock).
   else if (msg.t === 'clock') await tracked(() => progress?.clock(player, msg));

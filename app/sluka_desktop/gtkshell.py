@@ -225,6 +225,11 @@ class AppWindow:
 
         self.view.connect("notify::title", self._on_title)
         self.view.connect("close", lambda *_: self.close())
+        # Whether one of the app's windows is the one in use, for a game controller's presses (pad.py).
+        try:
+            self.window.connect("notify::is-active", lambda *_: shell.note_active())
+        except Exception:
+            pass
         self.view.connect("create", self._on_create)
         self.view.connect("decide-policy", self._on_decide_policy)
         self.view.connect("permission-request", shell.on_permission_request)
@@ -418,6 +423,21 @@ class Shell:
 
     # ------------------------------------------------------------ start
 
+    #: Whether one of the app's windows is active: kept on the window thread, read from the controller's.
+    app_active = False
+
+    def note_active(self) -> None:
+        try:
+            self.app_active = any(win.window.is_active() for win in self.windows if not win.closing)
+        except Exception:
+            self.app_active = False
+
+    def pad_front(self):
+        """What has the front, for a game controller's presses (pad.py): ("app", 0) while one of the app's windows
+        is in use, whose pages read the controller themselves; else None -- which program is, nothing here tells,
+        and mpv says of its own window."""
+        return ("app", 0) if self.app_active else None
+
     def run(self) -> int:
         GLib = self.tk.GLib
         try:
@@ -480,6 +500,12 @@ class Shell:
             self.host.mpv.start()
         if self.host.anki:
             self.host.anki.start()
+        try:
+            from . import pad
+
+            self.host.pad = pad.start(self.config, self.host, front=self.pad_front)
+        except Exception:
+            log.exception("the game controller could not be started")
         self.open_window(f"{self.origin}/{self.first_page}")
 
     def _setup_engine(self) -> None:

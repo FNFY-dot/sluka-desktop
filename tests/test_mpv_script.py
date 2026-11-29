@@ -52,3 +52,17 @@ def test_the_script_looks_at_the_player_for_the_time_heard():
                               cwd=tmp, env=env, capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "ALL GOOD" in done.stdout
+
+
+@pytest.mark.parametrize("platform", ["windows", "linux"])
+def test_a_game_controller_in_mpv(platform):
+    """A controller's presses, as the engine names them (mpv-engine.js padRun): words stepped through and opened, known,
+    played on, on into the next line; the panel gone round, pressed, scrolled; a level a press at a time; the video's
+    own buttons; and whether the window has the focus, for the app to know where presses go."""
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, SLUKA_TEST_TMP=tmp)
+        env.pop("FAKE_MPV_ONE_VALUE", None)
+        done = subprocess.run([TEXLUA, os.path.join(HERE, "lua", "pad.lua"), SCRIPT, platform],
+                              cwd=tmp, env=env, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "ALL GOOD" in done.stdout

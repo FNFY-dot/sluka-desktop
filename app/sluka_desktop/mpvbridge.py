@@ -221,6 +221,9 @@ class Player:
         self.said_hello = False
         #: The player's process, as its script said (hello).
         self.pid = 0
+        #: Whether its window has the focus, as mpv says (True, False), or None where it says nothing: for a game
+        #: controller's presses (pad.py), where nothing else tells which window is in front.
+        self.focused = None
         #: The file it played when a word was last picked in it for Anki: read for the card's clip (``mpv/file``).
         self.media = ""
         self._write_lock = threading.Lock()
@@ -322,12 +325,18 @@ class Player:
         except (ValueError, TypeError):
             return
         if isinstance(message, dict) and isinstance(message.get("t"), str):
+            if message["t"] == "focus":
+                # The app's own (pad.py), never the engine's.
+                self.focused = message.get("on") if isinstance(message.get("on"), bool) else None
+                return
             if message["t"] == "hello":
                 self.said_hello = True
                 try:
                     self.pid = int(message.get("pid") or 0)
                 except (TypeError, ValueError):
                     self.pid = 0
+                if isinstance(message.get("focused"), bool):
+                    self.focused = message["focused"]
             self.bridge.incoming(self, message)
 
     def close(self) -> None:

@@ -463,6 +463,12 @@ class Config:
         self.engine_dir = (engine_path if engine_path.is_absolute() else self.root / engine_path).resolve()
 
         self.mpv_enabled = _as_bool(parser.get("mpv", "enabled", fallback="yes"), True)
+        # A game controller for mpv and the floating subtitles (pad.py): [controller] enabled, pad (any, or 1 to 4:
+        # that controller only) and bar (the floating subtitles too).  Not written into config.ini: read if there.
+        self.pad_enabled = _as_bool(parser.get("controller", "enabled", fallback="yes"), True)
+        only = parser.get("controller", "pad", fallback="any").strip().lower()
+        self.pad_only = int(only) if only.isdigit() and 1 <= int(only) <= 16 else 0
+        self.pad_bar = _as_bool(parser.get("controller", "bar", fallback="yes"), True)
         # 0.1.0 called this "hook" and wrote "hook = no" into every config.ini as
         # its default, so that line says nothing about what its owner wants.
         self.mpv_attach = _as_bool(parser.get("mpv", "attach", fallback="yes"), True)

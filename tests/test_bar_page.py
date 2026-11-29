@@ -488,3 +488,83 @@ def test_the_panels_ai_check_for_a_word_no_dictionary_has(browser, site):
     # (an answer that did not come is asked again)
     assert page.locator("#panel .ai-key").count() == 1
     assert not errors, errors
+
+
+def pad(page, act, **extra):
+    page.evaluate("(m) => globalThis.__push({ t: 'engine', msg: m })", {"t": "pad", "act": act, "button": "right", **extra})
+    time.sleep(0.12)
+
+
+def lookups(page):
+    return [b["msg"] for b in calls(page, "bar/say") if b["msg"]["t"] == "lookup"]
+
+
+def test_a_game_controller_on_the_floating_subtitles(browser, site):
+    """A controller's presses as the engine names them (mpv-engine.js padRun): the line's new and learning words
+    stepped through and opened, known and put away; the panel opened, gone round, pressed; a level a press at a time."""
+    page, errors = open_bar(browser, site)
+    say_line(page)
+    pad(page, "next")
+    page.wait_for_selector("#card:not([hidden])")
+    first = lookups(page)[-1]
+    assert first["tok"] == 1 and first["step"] is True and not first.get("pin")
+    # On along the line, past the known word (日) and the pieces of grammar (の, は).
+    seen = []
+    for _ in range(8):
+        pad(page, "next")
+        seen.append(lookups(page)[-1]["tok"])
+    assert seen == [2, 3, 4, 5, 6, 9, 11, 12]
+    pad(page, "prevKnown")
+    assert lookups(page)[-1]["tok"] == 8
+    pad(page, "next")
+    pad(page, "next")
+    pad(page, "next")
+    pad(page, "next")
+    pad(page, "next")
+    assert page.locator("#toast").inner_text() == "No next line"
+    # Up: known, and put away.
+    pad(page, "prev")
+    tok = lookups(page)[-1]["tok"]
+    pad(page, "videoKnown")
+    grades = [b["msg"] for b in calls(page, "bar/say") if b["msg"]["t"] == "grade"]
+    assert grades[-1]["tok"] == tok and grades[-1]["status"] == 5
+    page.wait_for_selector("#card", state="hidden")
+    # The word's panel: R held and X.
+    pad(page, "next", button="left")
+    pad(page, "prev")
+    pad(page, "ccWordBig")
+    page.wait_for_selector("#panel:not([hidden])")
+    assert lookups(page)[-1]["pin"] is True
+    # Round its buttons: L held and the D-pad; and A presses the one marked.
+    pad(page, "panelNext")
+    assert page.locator("#panel button.pad-mark").count() == 1
+    assert page.locator("#panel button.pad-mark").get_attribute("data-act") == "unpin"
+    pad(page, "panelNext")
+    assert page.locator("#panel button.pad-mark").get_attribute("data-st") == "1"
+    pad(page, "panelPress")
+    grades = [b["msg"] for b in calls(page, "bar/say") if b["msg"]["t"] == "grade"]
+    assert grades[-1]["status"] == 1
+    # The mark stays on its button as the panel is drawn again.
+    page.wait_for_timeout(100)
+    assert page.locator("#panel button.pad-mark").get_attribute("data-st") == "1"
+    pad(page, "panelTall")
+    assert page.locator("#panel.tall").count() == 1
+    # A level a press at a time, set once the presses stop.
+    before = len([1 for b in calls(page, "bar/say") if b["msg"]["t"] == "grade"])
+    pad(page, "cycleGrade")
+    assert page.locator("#toast").inner_text() == "Level 2"
+    pad(page, "cycleGrade")
+    assert page.locator("#toast").inner_text() == "Level 3"
+    assert page.locator("#panel .levels button.lit").inner_text() == "3"
+    page.wait_for_timeout(1400)
+    grades = [b["msg"] for b in calls(page, "bar/say") if b["msg"]["t"] == "grade"]
+    assert len(grades) == before + 1 and grades[-1]["status"] == 3
+    # Back to the small card, and Down puts it away.
+    pad(page, "ccWordBig")
+    page.wait_for_selector("#card:not([hidden])")
+    pad(page, "videoExit")
+    page.wait_for_selector("#card", state="hidden")
+    # What the floating subtitles have nothing for.
+    pad(page, "ccNext")
+    assert "not on the floating subtitles" in page.locator("#toast").inner_text()
+    assert not errors, errors

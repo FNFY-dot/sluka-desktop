@@ -1078,6 +1078,7 @@ function showCard() {
     card.hidden = true;
     buildPanel(entry);
     panel.hidden = false;
+    padDressed();
     const legend = panel.querySelector('.legend');
     if (legend && legend.scrollWidth > legend.clientWidth + 1) legend.style.visibility = 'hidden';
     placeOver(panel, word, true);
@@ -1116,6 +1117,252 @@ function showToast(text, seconds = 3) {
     report();
   }, clamp(Number(seconds) || 3, 1, 30) * 1000);
   report();
+}
+
+// ------------------------------------------------------------ a game controller
+
+/*
+ * A controller's buttons, as on SlukaCC's video in a browser: the app reads the controller (pad.py), and Sluka's
+ * engine names each press by the layout for videos of Settings → Game controller (lib/pad.js, hold buttons and all)
+ * and sends the action here (mpv-engine.js padRun).  The D-pad steps through the line's new and learning words,
+ * opened as SlukaCC's "Popup with the arrows" says, Up files the open word known and Down puts it away; R held steps
+ * through the known ones, scrolls the panel, and B there goes a level at a time; L held goes round the panel's
+ * buttons, and A presses the one marked.  The line is a game's, with no video under it: what only a video has, the
+ * engine says is not here.
+ */
+const pad = { big: null, cycling: null, mark: null, after: null, tall: false, scroll: null };
+const CYCLE = [NEW, 1, 2, 3, 4, KNOWN, IGNORED];
+/** How long Cycle waits for another press before the level it stopped on counts (content/reader.js CYCLE_SETTLE_MS). */
+const CYCLE_SETTLE_MS = 1200;
+
+/** A word the arrows stop at: a new or learning one; with `known`, a known or ignored one.  Never a piece of grammar. */
+function padStop(tok, known) {
+  if (!tok || tok.g || tok.from === undefined) return false;
+  const st = Number(tok.st) || NEW;
+  return known ? st === KNOWN || st === IGNORED || st === LINKED : st <= 4;
+}
+
+function padFind(from, dir, known) {
+  const toks = line && Array.isArray(line.toks) ? line.toks : [];
+  for (let i = from != null ? from + dir : dir > 0 ? 1 : toks.length; i >= 1 && i <= toks.length; i += dir) {
+    if (padStop(toks[i - 1], known)) return i;
+  }
+  return null;
+}
+
+/** A word opened by a step: in the small card, or with `big` in the panel -- as a click opens one, so that a new word
+ * is level 1 by it where Sluka's settings say so, as SlukaCC's arrows have it. */
+function padOpen(i, big) {
+  if (big) {
+    if (pinned !== i) clickWord(i);
+    return;
+  }
+  if (pinned != null && pinned !== i) pinned = null;
+  if (entry && (entry.tok !== i || entry.id !== line?.id)) entry = null;
+  clearTimeout(dwell);
+  hover = i;
+  markWords();
+  const tok = tokAt(i);
+  if (tok && app.ready) send({ t: 'lookup', id: line.id, tok: i, key: tok.key, text: line.text.slice(tok.from, tok.to), step: true });
+  showCard();
+}
+
+function padStep(m, known) {
+  if (!line || !Array.isArray(line.toks)) return;
+  let dir = m.act === 'next' || m.act === 'nextKnown' ? 1 : -1;
+  // On a line written right to left, ← is the next word (content/reader.js lineRunsLeftward).
+  if (line.rtl && (m.button === 'left' || m.button === 'right')) dir = -dir;
+  const to = padFind(pinned ?? hover, dir, known);
+  if (to != null) {
+    padOpen(to, pad.big ?? m.big === true);
+    return;
+  }
+  if (m.repeat) return;
+  // The game's line is the only one here: none to go on into.
+  if (padFind(null, 1, known) == null) showToast(known ? 'No known or ignored word in this line' : 'Nothing new in this line', 2);
+  else showToast(dir > 0 ? 'No next line' : 'No previous line', 2);
+}
+
+/** The word open put away. */
+function padClose() {
+  clearTimeout(dwell);
+  pinned = null;
+  hover = null;
+  entry = null;
+  pad.mark = null;
+  markWords();
+  hideCard();
+}
+
+/** Up: the open word known, and put away. */
+function padKnown() {
+  const tok = tokAt(pinned ?? hover);
+  if (!tok) return;
+  if (tok.g) {
+    showToast('A piece of grammar, not a word to grade', 3);
+    return;
+  }
+  grade(KNOWN);
+  padClose();
+}
+
+/** Cycle's presses have stopped: the level stopped on is set, unless it is the one the word has. */
+function padSettle() {
+  const c = pad.cycling;
+  pad.cycling = null;
+  if (!c) return;
+  clearTimeout(c.timer);
+  const now = line && Array.isArray(line.toks) ? line.toks.find((t) => t.key === c.key) : null;
+  if (now && (Number(now.st) || NEW) === c.status) return;
+  send({ t: 'grade', id: c.id, tok: c.tok, key: c.key, text: c.text, status: c.status });
+}
+
+/** B with R held: the open word a level on -- New, 1 to 4, Known, Ignore and round -- each press shown, the level
+ * stopped on set once the presses stop (content/reader.js padCycle). */
+function padCycle() {
+  const idx = pinned ?? hover;
+  const tok = tokAt(idx);
+  if (!tok || !line) return;
+  if (tok.g) {
+    showToast('A piece of grammar, not a word to grade', 3);
+    return;
+  }
+  let c = pad.cycling;
+  if (c && c.key !== tok.key) {
+    padSettle();
+    c = null;
+  }
+  if (c) clearTimeout(c.timer);
+  const from = c ? c.status : Number(tok.st) || NEW;
+  const at = CYCLE.indexOf(from);
+  const to = at >= 0 ? CYCLE[(at + 1) % CYCLE.length] : from === LINKED ? IGNORED : 1;
+  pad.cycling = { key: tok.key, text: line.text.slice(tok.from, tok.to), id: line.id, tok: idx, status: to, timer: setTimeout(padSettle, CYCLE_SETTLE_MS) };
+  if (entry && entry.key === tok.key) {
+    entry = { ...entry, st: to };
+    showCard();
+  }
+  showToast(look.text.labels?.[to] || String(to), CYCLE_SETTLE_MS / 1000);
+}
+
+/** A press that needs the word's panel: there now, or once it comes. */
+function withPanel(run) {
+  if (pinned != null && entry && entry.tok === pinned && entry.id === line?.id) {
+    run();
+    return;
+  }
+  if (hover == null) {
+    showToast('No word open on the line', 2);
+    return;
+  }
+  pad.after = { id: line?.id, tok: hover, run };
+  clickWord(hover);
+}
+
+function padEntry(m) {
+  const after = pad.after;
+  if (!after || pinned !== m.tok || after.tok !== m.tok || after.id !== m.id) return;
+  pad.after = null;
+  after.run();
+}
+
+/** The panel's buttons, in the order L and the D-pad go round them. */
+const padButtons = () => (panel.hidden ? [] : [...panel.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null));
+const markOf = (b) => [b.dataset.act || b.className, b.dataset.st || '', b.dataset.site || '', b.dataset.offline || ''].join('|');
+
+/** The panel drawn again: its marked button, its height and how far it was scrolled, as they were. */
+function padDressed() {
+  panel.classList.toggle('tall', pad.tall);
+  if (pad.mark) for (const b of padButtons()) b.classList.toggle('pad-mark', markOf(b) === pad.mark);
+  const body = panel.querySelector('.body');
+  if (body && pad.scroll && entry && pad.scroll.id === entry.id && pad.scroll.tok === entry.tok) body.scrollTop = pad.scroll.top;
+}
+
+function padMarkMove(dir) {
+  withPanel(() => {
+    const list = padButtons();
+    if (!list.length) return;
+    const at = list.findIndex((b) => markOf(b) === pad.mark);
+    const next = list[at >= 0 ? (at + dir + list.length) % list.length : dir > 0 ? 0 : list.length - 1];
+    pad.mark = markOf(next);
+    for (const b of list) b.classList.toggle('pad-mark', b === next);
+    report();
+  });
+}
+
+function padScroll(dir, share) {
+  if (pinned == null || panel.hidden) return;
+  const body = panel.querySelector('.body');
+  if (!body) return;
+  body.scrollTop += dir * Math.max(24, body.clientHeight * (Number(share) || 0.5));
+  pad.scroll = { id: entry?.id, tok: pinned, top: body.scrollTop };
+}
+
+const PAD_LEVELS = { level1: 1, level2: 2, level3: 3, level4: 4, known: KNOWN, ignore: IGNORED, forget: NEW };
+
+const PAD_ACTS = {
+  next: (m) => padStep(m, false),
+  prev: (m) => padStep(m, false),
+  nextKnown: (m) => padStep(m, true),
+  prevKnown: (m) => padStep(m, true),
+  videoKnown: padKnown,
+  readKnown: padKnown,
+  videoExit: () => (pinned ?? hover) != null && padClose(),
+  close: () => (pinned ?? hover) != null && padClose(),
+  readClose: () => (pinned ?? hover) != null && padClose(),
+  cycleGrade: padCycle,
+  knowAllOnPage: () => {
+    let n = 0;
+    (line?.toks || []).forEach((t, k) => {
+      if (t.g || t.from === undefined || (Number(t.st) || NEW) !== NEW) return;
+      n += 1;
+      send({ t: 'grade', id: line.id, tok: k + 1, key: t.key, text: line.text.slice(t.from, t.to), status: KNOWN });
+    });
+    showToast(n ? `${n} ${n === 1 ? 'word' : 'words'} known` : 'Nothing new in this line', 2);
+  },
+  say: () => speakWord(),
+  askWord: () => withPanel(askAi),
+  translateWord: () => withPanel(translateWord),
+  translate: () => withPanel(() => {
+    const first = entry?.tools?.look?.links?.[0];
+    if (first && typeof first.id === 'string') lookSite(first.id, false);
+    else showToast('No dictionary link for this word', 2);
+  }),
+  ankiPick: () => withPanel(pickAnki),
+  ccWordBig: () => {
+    if (pinned != null) {
+      hover = pinned;
+      unpin();
+    } else if (hover != null) clickWord(hover);
+    else showToast('No word open on the line', 2);
+  },
+  ccKeyPopup: (m) => {
+    pad.big = !(pad.big ?? m.big === true);
+    showToast(pad.big ? 'Popup with the arrows: Big' : 'Popup with the arrows: Small', 2);
+  },
+  panelScrollDown: (m) => padScroll(1, m.share),
+  panelScrollUp: (m) => padScroll(-1, m.share),
+  panelTall: () => {
+    pad.tall = !pad.tall;
+    panel.classList.toggle('tall', pad.tall);
+    if (pinned != null) showCard();
+  },
+  panelNext: () => padMarkMove(1),
+  panelPrev: () => padMarkMove(-1),
+  panelPress: () => {
+    if (pinned == null || !pad.mark) return;
+    padButtons().find((b) => markOf(b) === pad.mark)?.click();
+  },
+};
+
+function onPad(m) {
+  if (typeof m.act !== 'string' || !line || !app.ready) return;
+  if (m.act in PAD_LEVELS) {
+    if (!m.repeat) grade(PAD_LEVELS[m.act]);
+    return;
+  }
+  const act = PAD_ACTS[m.act];
+  if (act) act(m);
+  else showToast(`${m.act}: not on the floating subtitles`, 2);
 }
 
 // ------------------------------------------------------------ what the engine says
@@ -1161,6 +1408,7 @@ function onEntry(m) {
   if (!same && speaking && (speaking.id !== m.id || speaking.tok !== m.tok)) speaking = null;
   entry = m;
   showCard();
+  padEntry(m);
 }
 
 function onStatus(m) {
@@ -1197,6 +1445,7 @@ function fromEngine(m) {
   else if (m.t === 'translation') onTranslation(m);
   else if (m.t === 'speaking') onSpeaking(m);
   else if (m.t === 'verdict') onVerdict(m);
+  else if (m.t === 'pad') onPad(m);
   else if (m.t === 'say' && m.text) showToast(m.text, m.seconds || 3);
   else if (m.t === 'bye') app.ready = false;
 }

@@ -583,3 +583,7 @@ html, body {
 }
 .legend .sp { display: inline-block; width: 3.2px; }
 .panel .foot { height: 6px; }
+
+/* A game controller's mark on the panel's button it would press (bar.js padMarkMove), and its taller panel. */
+.panel button.pad-mark { outline: 2px solid rgb(var(--accent)); outline-offset: 1px; border-radius: 9px; }
+.panel.tall { height: var(--panel-max, 560px); }

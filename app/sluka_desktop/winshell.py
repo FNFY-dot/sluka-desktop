@@ -761,6 +761,25 @@ class Shell:
 
     # ------------------------------------------------------------ work handed over from other threads
 
+    def pad_front(self):
+        """What has the front, for a game controller's presses (pad.py): ("app", 0) for one of the app's windows,
+        whose pages read the controller themselves; ("bar", 0) for the floating subtitles'; ("own", 0) for another of
+        the app's (Sluka Vision's words, a dictionary's window); ("pid", n) for another program's; None for none."""
+        from .pad import windows_front
+
+        try:
+            hwnd = int(self.api.GetForegroundWindow() or 0)
+        except Exception:
+            return None
+        if not hwnd:
+            return None
+        view = self.by_hwnd.get(hwnd)
+        if view is not None:
+            if view.kind == "bar":
+                return ("bar", 0)
+            return ("app", 0) if view.kind in ("tab", "popup") else ("own", 0)
+        return windows_front()
+
     def pick_folder(self, title: str, remember: str = "") -> str:
         """A folder chosen in Windows' own folder window, over the window of Sluka's in front; "" for none."""
         from .folderdialog import pick_folder
@@ -2207,6 +2226,12 @@ def run_app(config: Config, page: str = "", api=None, entry=None, runtime=None) 
             host.games.start()
         except Exception:
             log.exception("the game text could not be started")
+    try:
+        from . import pad
+
+        host.pad = pad.start(config, host, front=shell.pad_front)
+    except Exception:
+        log.exception("the game controller could not be started")
 
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         sig = getattr(signal, name, None)

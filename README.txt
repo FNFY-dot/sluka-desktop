@@ -1,4 +1,4 @@
-Sluka Desktop 0.16.2 for Windows
+Sluka Desktop 0.16.3 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -7,6 +7,33 @@ subtitles and word cards inside mpv, its words in Anki's review screen,
 and its subtitle box floating over any other program -- with the text of
 the game you are playing in it.
 It is the app made for Tails, with Windows' ways in place of Linux's.
+
+New in 0.16.3:
+
+- A game controller in mpv, and on the floating subtitles over a game,
+  as on SlukaCC's video in a browser.  ✅ Tested with an 8BitDo Ultimate
+  2 (X-input mode), in mpv and over a Steam game.
+- Its buttons are Sluka Desktop's own layout, "mpv and the bar", a tab of
+  its own in Settings → Game controller beside Sluka's three: SlukaCC's
+  layout for videos, with what mpv and a game have no part in put to
+  use -- the top button opens the word's panel, LT cycles the level (New,
+  1-4, Known, Ignored), RT makes the Anki card, View (Select) asks the AI
+  check, LB tapped pauses at each line's end.  Changed there, it is kept
+  by the app, apart from Sluka's settings: an update of the extension
+  leaves it as it is, and Sluka's sync never takes it to the browser.
+  Section 4 has the whole layout.
+- Settings → Game controller names the buttons as the controller prints
+  them: Xbox's (the app's default: A at the bottom, B on the right),
+  Nintendo's (Sluka's own: A on the right, B at the bottom, as an 8BitDo
+  prints them) or PlayStation's.  Which button does what is unchanged: a
+  button is the one at that place, whatever its letter.
+- An mpv player gets the presses while its window is in front; the
+  floating subtitles while they show a line and a game (or any other
+  program) is in front.  Sluka's own windows read a controller
+  themselves, as before, and Sluka Vision is left to Steam Input and the
+  like.  The game sees the presses too: a second controller can be
+  Sluka's alone ([controller] pad = 2, section 8).
+- Everything else is as in 0.16.2 (the add-on only says 0.16.3).
 
 New in 0.16.2:
 
@@ -505,7 +532,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.16.2.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.16.3.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -559,9 +586,9 @@ text from, say -- nothing is changed, and Setup says to close it and try
 again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
-Coming from 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0, 0.13.0,
+Coming from 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0, 0.13.0,
 0.12.5, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0 or 0.11.0: the new Setup offers "Update
-Sluka Desktop to 0.16.2" on its page after the licence agreement.  From
+Sluka Desktop to 0.16.3" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -704,6 +731,65 @@ How the two meet: the script has mpv open a named pipe called
 sluka-mpv-<process number>, and the app looks for pipes of that name. If
 your mpv.conf already sets input-ipc-server, that pipe is left as it is
 and used.
+
+A game controller.  The app reads it (an Xbox pad, an 8BitDo in its
+X-input mode -- on most, Start held with X as it is switched on, or the
+switch on its back -- or anything Steam Input shows as an Xbox pad), and
+the mpv player whose window is in front is told of each press.  ✅ Tested
+with an 8BitDo Ultimate 2 in X-input mode.  The buttons do what Settings
+→ Game controller's "mpv and the bar" tab says (Sluka Desktop's own
+layout, kept by the app); as it comes, by Xbox's names (the button's
+place, for any controller):
+
+    D-pad → ←            the next or the previous new or learning word of
+                         the line, in its small card (the panel, where
+                         SlukaCC's "Popup with the arrows" is Big); past
+                         the last word, on into the next line, and back
+                         into the one before.  The video waits, as for a
+                         word pointed at.  A new word opened is level 1,
+                         as a click makes it (Sluka's own setting)
+    D-pad ↑              the open word known, and put away; with nothing
+                         new left in the line, the video plays on
+                         (SlukaCC's auto-resume)
+    D-pad ↓              play on: the word put away, the video going on
+    B (right)            the next line
+    X (left)             the line before
+    A (bottom)           play, pause
+    Y (top)              the word's panel, or back to its small card
+    LT                   the open word a level on: New, 1, 2, 3, 4,
+                         Known, Ignored and round; the level shown is set
+                         once the presses stop
+    RT                   the open word into Anki
+    View (Select)        the AI check of the word (✦)
+    Menu (Start)         hear the open word
+    LB tapped            pause at the end of each line, on and off
+    RB tapped            nothing, to give it what you like
+    Guide                Sluka's subtitles on and off
+    RB held and the D-pad ← →   the known and ignored words; ↑ ↓ the
+                         panel's meanings, further down and back up
+    RB held and A        the word Ignored
+    RB held and B        the panel taller
+    RB held and X        the word in the first dictionary link
+    RB held and Y        the AI check (✦)
+    LB held and the D-pad   round the panel's buttons (a ring marks one);
+                         LB held and B presses it; LB held and Y: the
+                         word in Google Translate, in the panel
+
+The stick does what the D-pad does.  Any button can be given another
+action in that tab -- such as a level of its own, or the subtitles a
+quarter of a second earlier or later -- and "Back to Sluka Desktop's
+layout" puts it as it came.  An action mpv has no part in (SlukaCC's
+lines with a frequent word, peeking, colouring by frequency, the video's
+word list) is said so on the picture.  The hold buttons are Sluka's own
+(its hold pickers, above the tabs), and its switch turns the controller
+off for mpv too.
+
+Which player is told: the one whose window is in front.  Nothing is,
+while one of Sluka's own windows is in front (their pages read a
+controller themselves), nor anything at all with [controller] enabled =
+no.  On Tails, mpv says whether its window has the focus; Celluloid,
+which does not, is told while it is the only player open and Sluka's own
+window is not the one in use.
 
 
 5. Anki
@@ -897,6 +983,16 @@ keyboard from the program under it, so the keys that grade work only
 where the bar has the keyboard; the buttons work always.  Dragged to
 another screen, it moves there.  Where it is, how wide and how large are
 kept in data\bar.json.
+
+A game controller works on it as in mpv (section 4), the buttons that
+are about words and the panel: the D-pad through the line's words, Up
+known, Down put away, R and L held as there.  It is told of presses
+while it shows a line and a game -- or any program but mpv and Sluka's
+own windows -- is in front, or its own window was clicked.  What only a
+video has (the lines, play and pause) is said to be not here.  The game
+sees each press too: give Sluka a second controller of its own with
+[controller] pad = 2, or leave the floating subtitles out with
+[controller] bar = no (section 8).
 
 Its words are read by the same part of Sluka that reads mpv's subtitles,
 which runs whether or not mpv does ([mpv] enabled).  If clicks going
@@ -1312,6 +1408,16 @@ on every line. The ones Windows adds:
     [games] enabled = yes            the game text menu (section 7)
     [games] engine =                 another folder with the engine's
                                      files (empty: the engine folder)
+    [controller] enabled = yes       a game controller for mpv and the
+                                     floating subtitles (section 4); no:
+                                     the app does not read one
+    [controller] pad = any           or 1 to 4: only that controller
+                                     (Windows' numbering, the light on an
+                                     Xbox pad; on Tails /dev/input/js0 is 1),
+                                     so that another plays the game
+    [controller] bar = yes           no: presses go to mpv only
+    (The [controller] lines are not written into config.ini: add them
+    under a [controller] line of their own where one is wanted.)
 
 Change the port only if another program has it: the web view files your
 books and dictionaries under the address, and a changed port hides them
@@ -1614,6 +1720,22 @@ Tested on Linux, with the same code that runs on Windows:
   out of its file by the extension's own reader, padded as a subtitle's.
   The bar's and Sluka Vision's Anki key, by a click and by its key; mpv's,
   drawn, pressed, with the file, its sound track and the frame.
+- (New in 0.16.3) The game controller: the engine against the
+  extension's own layouts and hold buttons (lib/pad.js, Settings' own
+  defaults and changes to them, its switch), each press named as SlukaCC
+  names it and sent on; the mpv script in its stand-in mpv (the words
+  stepped through, opened small and big, known, played on, on into the
+  next line and back, a line right to left, the panel's buttons gone
+  round and pressed, its meanings scrolled, a level at a time, the
+  video's own buttons, the subtitles earlier and later); the floating
+  subtitles' page in a real Chromium; and the app's side (test_pad.py):
+  XInput's buttons and stick, the kernel's joystick devices of an Xbox
+  pad, a PlayStation pad and an 8BitDo in D-input mode, who is told of
+  a press for each window in front, a held D-pad repeating as Sluka's
+  does, two controllers, one gone, one chosen.  And Settings → Game
+  controller's own tab for the app, over Sluka's real controller
+  settings: its layout kept apart from Sluka's settings, changed, put
+  back; the button names, Xbox's by default.
 - (New in 0.16.2) A restore's write of more than 8 MB from a real page
   through the app's real server, and read back whole; failing, as users
   saw it, without the fix.
@@ -1741,6 +1863,12 @@ Not run anywhere, because it needs Windows itself:
   what was checked is how Sluka chooses between them and the screen, on
   pictures made to be like theirs.  Setup at its larger size: if anything
   in it is cut off, or too large for your screen, send a screenshot.
+- (New in 0.16.3) A real controller, here: XInput and the kernel's
+  joystick devices were stand-ins in these tests.  ✅ It was tried by
+  hand with an 8BitDo Ultimate 2 in X-input mode, in mpv and over a
+  Steam game, on Windows.  Not tried: Tails' joystick devices, a
+  PlayStation pad.  The Guide button: Windows may keep it for its Game
+  Bar (which can be told not to, in Windows' Settings → Gaming).
 - (New in 0.16.1) Windows' own folder window, and the GTK one on Tails:
   the tests answer it themselves.  Nor Google Drive for desktop itself:
   a folder of it is an ordinary folder to the app, and was one here.
@@ -1788,7 +1916,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.16.2.exe --headless find
+      .\Sluka-Desktop-Setup-0.16.3.exe --headless find
 - (New in 0.12.0) Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -1895,6 +2023,15 @@ these are the differences that matter:
   one that does not has an older script in it: close it, open the video
   again. If mpv is a portable one: .\sluka install-mpv FOLDER. Then
   script.log (section 4).
+- A controller does nothing in mpv: is mpv's window the one in front
+  (clicked once)?  Was the player opened after the update to 0.16.3 (an
+  older script ignores the presses: open the video again)?  Is the
+  controller one Windows sees as an Xbox pad (an 8BitDo in X-input mode,
+  not D-input or Switch mode)?  Is Settings → Game controller's switch on?
+  The log says at the start how controllers are read ("game controllers
+  are read through xinput1_4"); on Tails, whether /dev/input/js0 could be
+  read.  A press the layout has nothing for in mpv is said so on the
+  picture.
 - No Anki key in a panel: Settings → Anki's word panel button is off
   for that language (it shows only on a panel opened with a click).  A
   card that never comes: Anki and AnkiConnect have to be open, as for the
@@ -1990,7 +2127,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.16.2.exe --headless find
+      .\Sluka-Desktop-Setup-0.16.3.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2088,8 +2225,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.16.2.exe --headless license
+    .\Sluka-Desktop-Setup-0.16.3.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.16.2.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.16.3.exe --headless install --accept-license

@@ -1,10 +1,16 @@
-# Your own data and settings: never in the repository.
-data/
-config.ini
-extension/
-# Made by Python and by builds.
+# Your own data and settings: never in the repository (only those at the
+# top: tests/data holds the tests' own files, and belongs in it).
+/data/
+/config.ini
+/extension/
+# Made by Python, by the tests' tools, and by builds.
 __pycache__/
 *.pyc
-out/
-*.exe
-*.zip
+.pytest_cache/
+.ruff_cache/
+/out/
+# Setup and the zips built from these files: they go on a release, not in
+# the repository.  (The engine's own .exe files and its source zip stay in.)
+/Sluka-Desktop-Setup-*.exe
+/sluka-desktop-*-windows.zip
+/sluka-desktop-*-github-files.zip

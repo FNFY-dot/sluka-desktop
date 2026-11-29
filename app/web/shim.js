@@ -1969,6 +1969,11 @@
     own.src = `${BASE}__sluka__/owndicts.js`;
     own.async = true;
     (document.head || document.documentElement).append(own);
+    // Settings → Game controller: the app's own layout for mpv and the bar, and the buttons' names (paddesk.js).
+    const pads = document.createElement('script');
+    pads.src = `${BASE}__sluka__/paddesk.js`;
+    pads.async = true;
+    (document.head || document.documentElement).append(pads);
   }
 
   /*

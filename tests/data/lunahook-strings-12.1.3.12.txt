@@ -1,0 +1,40 @@
+# The messages of LunaHook (src/NativeImpl/LunaHook/include/InfoStrings.cpp, LunaTranslator 12.1.3.12),
+# that the host asks to have in another language: NAME <tab> MESSAGE
+T_WARNING	警告
+ALREADY_INJECTED	已经注入
+INJECT_FAILED	注入失败
+INVALID_CODEPAGE	无法转换文本 (无效的代码页?)
+PROC_CONN	进程 %d 已连接
+PROC_DISCONN	进程 %d 已断开连接
+UNMATCHABLEVERSION	文件版本无法匹配，可能无法正常工作，请重新下载！
+INSERTING_HOOK	注入钩子: %s %p
+REMOVING_HOOK	移除钩子: %s
+TOO_MANY_HOOKS	钩子数量已达上限: 无法注入
+HOOK_SEARCH_STARTING	开始搜索钩子
+HOOK_SEARCH_INITIALIZING	初始化钩子搜索 (%f%%)
+NOT_ENOUGH_TEXT	文本长度不足, 无法精确搜索
+HOOK_SEARCH_INITIALIZED	搜索初始化完成, 创建了 %zd 个钩子
+MAKE_GAME_PROCESS_TEXT	请点击游戏区域, 在接下来的 %d 秒内使游戏强制处理文本
+HOOK_SEARCH_FINISHED	钩子搜索完毕, 找到了 %d 条结果
+OUT_OF_RECORDS_RETRY	搜索结果已达上限, 如果结果不理想, 请重试(默认最大记录数增加)
+FUNC_MISSING	函数不存在
+MODULE_MISSING	模块不存在
+GARBAGE_MEMORY	内存一直在改变，无法有效读取
+SEND_ERROR	Sender 错误 (可能是由于错误或不稳定的 H-code) ： %s
+READ_ERROR	Reader 错误 (可能是由于错误或不稳定的 R-code) ： %s
+SearchForHooks_ERROR	搜索钩子错误 : 内存溢出，尝试重新分配 %d
+ResultsNum	%d 个结果被找到
+HIJACK_ERROR	Hijack ERROR
+COULD_NOT_FIND	无法找到文本
+InvalidLength	可能存在错误 (无效的文本长度 %d 出现在 %s)
+InsertHookFailed	钩子注入失败 %s
+Match_Error	匹配 %s 引擎时发生错误
+Attach_Error	连接到 %s 引擎时发生错误
+MatchedEngine	匹配到 %s 引擎
+ConfirmStop	确认是 %s 引擎
+Attach_Stop	成功连接到 %s 引擎
+ProcessRange	获取到进程内存地址范围 0x%p 到 0x%p
+WarningDummy	警告，注入的进程内存很小，可能是无用进程!
+RYUJINXUNSUPPORT	不支持ryujinx，请使用yuzu/sudachi/Citron/Eden
+EMUVERSIONUNSUPPORT	不支持当前模拟器版本
+INVALIDHOOKCODE	特殊码无效

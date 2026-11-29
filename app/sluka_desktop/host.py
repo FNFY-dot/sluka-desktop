@@ -152,6 +152,7 @@ class Host:
         self.anki = None  # and the bridge to Anki's review screen
         self.bar = None  # and the floating subtitles (bar.py)
         self.games = None  # and the game text that goes into them (gametext.py)
+        self.pad = None  # and a game controller for mpv and the floating subtitles (pad.py)
         self.engine = ""  # the window toolkit and web engine, as the shell describes them
         # The family the desktop itself is set in, which is what a page's system-ui means: for the look in mpv.
         self.ui_font = ""
@@ -752,6 +753,11 @@ class Host:
         for upload in list(self._uploads.values()):
             _unlink_quietly(upload["partial"])
         self._uploads.clear()
+        if self.pad:
+            try:
+                self.pad.close()
+            except Exception:
+                log.exception("closing the game controller")
         if self.mpv:
             try:
                 self.mpv.close()

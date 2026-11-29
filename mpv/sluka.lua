@@ -32,6 +32,10 @@ a word for Sluka's small card; click it for the panel with its levels.
     F6                  pause at the end of every line, on and off
     F5                  say the line again
 
+A game controller works as it does on SlukaCC's video in a browser, by the
+layout for videos of Sluka's Settings → Game controller: the app reads it, and
+the player whose window is in front is told of each press (see handlers.pad).
+
 The words, their levels, the dictionary and the look all belong to the app:
 this script only draws, and asks.  It talks to the app through mpv's own IPC
 socket, which it opens in a folder only you can read, so nothing here uses the
@@ -167,6 +171,8 @@ local ov_measure = mp.create_osd_overlay('ass-events')
 ov_line.z, ov_card.z = 10, 12
 
 local plain_timer, dwell_timer, gone_timer
+-- What the game controller's part, at the end, does as a line's words come, a word's card, and the panel is drawn.
+local pad_hook = {}
 
 ----------------------------------------------------------------- small things
 
@@ -1929,7 +1935,8 @@ local function build_panel(entry, tall)
         body[#body + 1] = { y = by, h = h, draw = draw }
         by = by + h
     end
-    local room = math.max(60, math.min(300, (tall or 400) - head_h - foot_h))
+    -- (taller with a controller's panelTall, R held and A)
+    local room = math.max(60, math.min(state.pad_tall and 560 or 300, (tall or 400) - head_h - foot_h))
     -- The AI check's rows, measured first: the meanings leave them room, as nothing here can be scrolled.
     local ask = ask_rows(entry, th, W)
     local full_room = room
@@ -2029,10 +2036,16 @@ local function build_panel(entry, tall)
     if type(entry.mine) == 'string' and entry.mine ~= '' then sense(entry.mine, '✎', th.ink) end
     if own and place ~= 'below' then own_rows() end
     local senses = (place ~= 'replace' and type(entry.senses) == 'table') and entry.senses or {}
+    -- Scrolled with a controller (R held and the D-pad): the meanings from further down, by their own numbers.
+    local skip = math.max(0, math.min(state.pad_scroll or 0, #senses - 1))
+    shown = skip
     for i, s in ipairs(senses) do
-        if not sense(tostring(s), i .. '.', th.body) then break end
-        shown = i
+        if i > skip then
+            if not sense(tostring(s), i .. '.', th.body) then break end
+            shown = i
+        end
     end
+    local scroll = { skip = skip, shown = shown, total = #senses }
     if #senses == 0 and not own and not (type(entry.mine) == 'string' and entry.mine ~= '') then
         local none = (type(entry.none) == 'string' and entry.none ~= '') and entry.none or tostring(entry.lead or '')
         if none ~= '' then
@@ -2182,7 +2195,7 @@ local function build_panel(entry, tall)
         y = y + 4
     end
 
-    local panel = { w = W, h = y, regions = regions }
+    local panel = { w = W, h = y, regions = regions, scroll = scroll }
     function panel.draw(out, x, yy)
         card_ground(out, x, yy, W, panel.h, 16, th, false)
         for _, row in ipairs(rows) do row(out, x, yy) end
@@ -2222,7 +2235,8 @@ local function draw_card()
     end
     local out = {}
     card.draw(out, x, y)
-    state.card = { x = x, y = y, w = card.w, h = card.h, regions = card.regions or {}, pinned = pinned }
+    if pinned and pad_hook.ring then pad_hook.ring(out, x, y, card) end
+    state.card = { x = x, y = y, w = card.w, h = card.h, regions = card.regions or {}, pinned = pinned, scroll = card.scroll }
     ov_card.res_x, ov_card.res_y = U.w, U.h
     ov_card.data = table.concat(out, '\n')
     ov_card:update()
@@ -2732,7 +2746,8 @@ end
 
 local function say_hello()
     -- The language a subtitle track is marked with is all the app is told about the file.
-    send({ t = 'hello', v = PROTOCOL, pid = utils.getpid(), sub_lang = sub_lang() })
+    local focused = mp.get_property_native('focused')
+    send({ t = 'hello', v = PROTOCOL, pid = utils.getpid(), sub_lang = sub_lang(), focused = type(focused) == 'boolean' and focused or nil })
 end
 
 local handlers = {}
@@ -2781,6 +2796,7 @@ function handlers.tokens(m)
     line.rtl = m.rtl and true or false
     if plain_timer then plain_timer:kill() end
     show(line)
+    if pad_hook.tokens then pad_hook.tokens(line) end
 end
 
 function handlers.entry(m)
@@ -2792,9 +2808,11 @@ function handlers.entry(m)
     else
         state.look_open = false
         state.verdict = nil
+        if pad_hook.other_word then pad_hook.other_word() end
     end
     state.popup = m
     draw_card()
+    if pad_hook.entry then pad_hook.entry(m) end
 end
 
 function handlers.status(m)
@@ -2932,6 +2950,456 @@ end
 mp.add_key_binding(o.key_toggle ~= '' and o.key_toggle or nil, 'toggle', toggle)
 mp.add_key_binding(o.key_auto_pause ~= '' and o.key_auto_pause or nil, 'auto-pause', toggle_auto_pause)
 mp.add_key_binding(o.key_replay ~= '' and o.key_replay or nil, 'replay-line', replay)
+
+----------------------------------------------------------------- a game controller
+
+-- (In a function of its own: the script's main part has room for no more locals, Lua's limit being 200.)
+;(function()
+
+--[[
+A controller's buttons, as on SlukaCC's video in a browser.  The app reads the
+controller (pad.py) and tells Sluka's engine of each press in the player in
+front; the engine names it by the app's own layout, "mpv and the bar" in
+Settings → Game controller (padlayout.js; Sluka's hold buttons) and sends
+the action here.  As Sluka's layout for videos has them:
+
+    D-pad ← →           the line's next and previous new or learning word,
+                        opened as SlukaCC's "Popup with the arrows" says (the
+                        small card, or the panel), on into the next line or
+                        back into the one before
+    D-pad ↑             the open word known      D-pad ↓   play on
+    A  Y                next line, previous line
+    B                   play or pause            X         the line again
+    L2                  pause at each line's end
+    Home                Sluka's subtitles on and off
+    R held: ← →         the known and ignored words; ↑ ↓ the panel's meanings;
+                        B a level at a time (set once the presses stop);
+                        A the panel taller; X the word's panel, or its small card
+    L held: D-pad, A    round the panel's buttons, and press the one marked;
+                        X the word into Anki
+
+The levels and the rest of the panel work as a click does.  A press the player
+has nothing for is said so by the engine.
+]]
+local pad = {
+    big = nil,          -- "Popup with the arrows" turned to its other size here (ccKeyPopup); nil: as Sluka's settings say
+    land = nil,         -- a step gone on into another line: where its words should open, once they come
+    cycling = nil,      -- Cycle's word and the level it stopped on, until the presses stop
+    cycle_timer = nil,
+    mark = nil,         -- the panel's button marked (L held and the D-pad), by what it does
+    after = nil,        -- what to do once the panel a press asked for is there
+}
+local CYCLE = { NEW, L1, 2, 3, L4, KNOWN, IGNORED }
+local CYCLE_SETTLE = 1.2
+
+local function say(text, seconds) mp.osd_message('Sluka: ' .. text, seconds or 2) end
+
+--- A word an arrow stops at: a new or learning one; with `known`, a known or ignored one.  Never a piece of grammar.
+local function pad_stop(tok, known)
+    if type(tok) ~= 'table' or tok.g then return false end
+    local st = tonumber(tok.st) or NEW
+    if known then return st == KNOWN or st == IGNORED or st == LINKED end
+    return st <= L4
+end
+
+local function pad_find(line, from, dir, known)
+    local toks = (line and line.toks) or {}
+    local i = from and (from + dir) or (dir > 0 and 1 or #toks)
+    while i >= 1 and i <= #toks do
+        if pad_stop(toks[i], known) then return i end
+        i = i + dir
+    end
+    return nil
+end
+
+--- The word's panel let go of, the word staying open in its small card (or going, as the caller sees to).
+local function pad_drop_pin()
+    if not state.pinned then return end
+    state.pinned = nil
+    mp.remove_key_binding('sluka-unpin')
+    unbind_ask()
+end
+
+--- The word open put away; the video held for it stays held with `keep`, for Down to play on.
+local function pad_close_word(keep)
+    if dwell_timer then dwell_timer:kill() end
+    pad_drop_pin()
+    state.hover = nil
+    state.popup = nil
+    pad.mark = nil
+    unbind_keys()
+    if not keep then release_pause() end
+    draw()
+end
+
+--- The word open in the small card, opened in the panel, as a click opens it.
+local function pad_pin()
+    local idx = state.hover
+    if not idx then return end
+    state.pinned = idx
+    mp.add_forced_key_binding('ESC', 'sluka-unpin', unpin)
+    bind_ask()
+    ask_meaning(true)
+    draw()
+end
+
+--- A word of the line opened by a step: in the small card, or with `big` in the panel.  Opened as a click opens
+--- one, as SlukaCC's arrows do: a new word is level 1 by it, where Sluka's settings say so.
+local function pad_open(idx, big)
+    local line = state.line
+    if not line or not line.toks or not line.toks[idx] then return end
+    if state.pinned and state.pinned ~= idx then pad_drop_pin() end
+    if state.popup and state.popup.tok ~= idx then state.popup = nil end
+    set_hover(idx)
+    if dwell_timer then dwell_timer:kill() end
+    if big then
+        if state.pinned ~= idx then pad_pin() end
+        return
+    end
+    local tok = line.toks[idx]
+    send({ t = 'lookup', id = line.id, tok = idx, key = tok.key, text = line.text:sub(tok.s + 1, tok.e), step = true })
+    draw()
+end
+
+local function pad_step(m, known)
+    local dir = (m.act == 'next' or m.act == 'nextKnown') and 1 or -1
+    local line = state.line
+    -- On a line written right to left, ← is the next word (content/reader.js lineRunsLeftward).
+    if line and line.rtl and (m.button == 'left' or m.button == 'right') then dir = -dir end
+    local big = pad.big
+    if big == nil then big = m.big == true end
+    local to = line and line.toks and pad_find(line, active_token(), dir, known)
+    if to then
+        pad_open(to, big)
+        return
+    end
+    -- Past the ends: on into the next line, or back into the one before; the word open goes first.
+    if m['repeat'] then return end
+    local land = { dir = dir, known = known, big = big, from = line and line.id or -1, at = mp.get_time() }
+    pad.land = land
+    if active_token() then pad_close_word(true) end
+    mp.commandv('sub-seek', dir > 0 and '1' or '-1')
+    mp.add_timeout(0.7, function()
+        if pad.land ~= land then return end
+        if not state.line or state.line.id == land.from then
+            pad.land = nil
+            say(dir > 0 and 'no next line' or 'no previous line')
+        end
+    end)
+end
+
+pad_hook.tokens = function(line)
+    local land = pad.land
+    if not land or line.id == land.from then return end
+    pad.land = nil
+    if mp.get_time() - land.at > 4 then return end
+    local to = pad_find(line, nil, land.dir, land.known)
+    if to then pad_open(to, land.big)
+    else say(land.known and 'no known or ignored word in this line' or 'nothing new in this line') end
+end
+
+pad_hook.other_word = function()
+    pad.mark = nil
+    state.pad_scroll = 0
+end
+
+--- Video: play on.  A word open is put away, and a video held -- for the word, or at the line's end -- plays.
+local function pad_play_on()
+    local open = active_token() ~= nil
+    if open then pad_close_word(true) end
+    if mp.get_property_native('pause') == true then
+        state.we_paused = false
+        mp.set_property_native('pause', false)
+    end
+end
+
+--- Up: the open word known; its panel is put away, and a video held for it stays held -- unless nothing new is
+--- left in the line, which then plays on, as SlukaCC's auto-resume has it.
+local function pad_known(m)
+    local line, idx = state.line, active_token()
+    local tok = line and line.toks and idx and line.toks[idx]
+    if not tok then return end
+    if tok.g then
+        say('a piece of grammar, not a word to grade')
+        return
+    end
+    grade(KNOWN)
+    pad_close_word(true)
+    if m.resume and mp.get_property_native('pause') == true and (state.we_paused or line.paused_at_end) then
+        for _, t in ipairs(line.toks) do
+            if t.key ~= tok.key and pad_stop(t, false) then return end
+        end
+        state.we_paused = false
+        mp.set_property_native('pause', false)
+    end
+end
+
+local function cycle_after(status)
+    for i, st in ipairs(CYCLE) do
+        if st == status then return CYCLE[i % #CYCLE + 1] end
+    end
+    return status == LINKED and IGNORED or L1
+end
+
+--- Cycle's presses have stopped: the level stopped on is set, unless it is the one the word has.
+local function pad_settle()
+    local c = pad.cycling
+    pad.cycling = nil
+    if pad.cycle_timer then pad.cycle_timer:kill() end
+    pad.cycle_timer = nil
+    if not c then return end
+    for _, t in ipairs((state.line and state.line.toks) or {}) do
+        if t.key == c.key and (tonumber(t.st) or NEW) == c.status then return end
+    end
+    send({ t = 'grade', id = c.id, tok = c.tok, key = c.key, text = c.text, status = c.status })
+end
+
+--- B with R held: the open word a level on -- New, 1 to 4, Known, Ignore and round -- each press shown, the level
+--- stopped on set once the presses stop (content/reader.js padCycle).
+local function pad_cycle()
+    local line, idx = state.line, active_token()
+    local tok = line and line.toks and idx and line.toks[idx]
+    if not tok then return end
+    if tok.g then
+        say('a piece of grammar, not a word to grade')
+        return
+    end
+    local c = pad.cycling
+    if c and c.key ~= tok.key then
+        pad_settle()
+        c = nil
+    end
+    if pad.cycle_timer then pad.cycle_timer:kill() end
+    local to = cycle_after(c and c.status or (tonumber(tok.st) or NEW))
+    pad.cycling = { key = tok.key, text = line.text:sub(tok.s + 1, tok.e), id = line.id, tok = idx, status = to }
+    pad.cycle_timer = mp.add_timeout(CYCLE_SETTLE, pad_settle)
+    if state.popup and state.popup.key == tok.key then
+        state.popup.st = to
+        draw_card()
+    end
+    say(tostring(look.text.labels[to] or to), CYCLE_SETTLE)
+end
+
+local function timing_text(d)
+    if math.abs(d) < 0.0005 then return 'on time' end
+    local n = string.format('%.2f', math.abs(d)):gsub('0+$', ''):gsub('%.$', '')
+    return n .. ' s ' .. (d < 0 and 'earlier' or 'later')
+end
+
+--- The subtitles a step earlier or later (SlukaCC's , and .), as mpv's sub-delay.
+local function pad_timing(delta)
+    local d = (mp.get_property_number('sub-delay') or 0) + delta
+    d = math.floor(d * 1000 + 0.5) / 1000
+    mp.set_property_native('sub-delay', d)
+    say('subtitle timing: ' .. timing_text(d))
+end
+
+--- The line after or before the one on screen starts now (SlukaCC's Ctrl+, and Ctrl+.), as mpv's sub-step.
+local function pad_snap(dir)
+    mp.commandv('sub-step', dir > 0 and '1' or '-1')
+    mp.add_timeout(0.05, function() say('subtitle timing: ' .. timing_text(mp.get_property_number('sub-delay') or 0)) end)
+end
+
+--- The panel's buttons in the order L and the D-pad go round them: row by row, left to right.
+local function pad_marks()
+    local c = state.card
+    if not c or not c.pinned then return {} end
+    local list = {}
+    for _, r in ipairs(c.regions or {}) do list[#list + 1] = r end
+    table.sort(list, function(a, b)
+        local ra, rb = math.floor(a.y0 / 24), math.floor(b.y0 / 24)
+        if ra ~= rb then return ra < rb end
+        return a.x0 < b.x0
+    end)
+    return list
+end
+
+local function same_mark(r, m)
+    return r and m and r.act == m.act and r.st == m.st and r.site == m.site and (r.offline or false) == (m.offline or false)
+end
+
+pad_hook.ring = function(out, x, y, card)
+    if not pad.mark then return end
+    for _, r in ipairs(card.regions or {}) do
+        if same_mark(r, pad.mark) then
+            box(out, 'pad-mark', x + r.x0 - 1, y + r.y0 - 1, r.x1 - r.x0 + 2, r.y1 - r.y0 + 2, 9, theme().accent, 1, 2)
+            return
+        end
+    end
+end
+
+--- One of the panel's buttons pressed, as a click on it would.
+local function pad_press_region(hit)
+    if hit.act == 'close' then unpin()
+    elseif hit.act == 'grade' then grade(hit.st)
+    elseif hit.act == 'anki' then pick_anki()
+    elseif hit.act == 'speak' then speak_word()
+    elseif hit.act == 'ask' then ask_ai()
+    elseif hit.act == 'translate' then translate_word()
+    elseif hit.act == 'look' then
+        state.look_open = not state.look_open
+        draw_card()
+    elseif hit.act == 'site' then look_site(hit.site, hit.offline) end
+end
+
+--- A press that needs the word's panel: there now, or once it comes.
+local function with_panel(what)
+    if state.pinned and state.popup and state.popup.tok == state.pinned then
+        what()
+        return
+    end
+    if not state.hover then
+        say('no word open on the line')
+        return
+    end
+    pad.after = { tok = state.hover, run = what }
+    pad_pin()
+end
+
+pad_hook.entry = function(m)
+    local after = pad.after
+    if not after or state.pinned ~= m.tok or after.tok ~= m.tok then return end
+    pad.after = nil
+    after.run()
+end
+
+local function pad_mark_move(dir)
+    with_panel(function()
+        local list = pad_marks()
+        if #list == 0 then return end
+        local at = nil
+        for i, r in ipairs(list) do
+            if same_mark(r, pad.mark) then at = i break end
+        end
+        local r = list[at and ((at - 1 + dir) % #list + 1) or (dir > 0 and 1 or #list)]
+        pad.mark = { act = r.act, st = r.st, site = r.site, offline = r.offline }
+        draw_card()
+    end)
+end
+
+local function pad_scroll(dir, share)
+    local c = state.card
+    if not state.pinned or not c or not c.pinned or type(c.scroll) ~= 'table' then return end
+    local info = c.scroll
+    local seen = math.max(1, info.shown - info.skip)
+    local step = math.max(1, math.floor(seen * (tonumber(share) or 0.5) + 0.5))
+    local now = state.pad_scroll or 0
+    if dir > 0 then
+        if info.shown >= info.total then return end
+        state.pad_scroll = math.min(now + step, info.total - 1)
+    else
+        state.pad_scroll = math.max(0, now - step)
+    end
+    if state.pad_scroll ~= now then draw_card() end
+end
+
+local PAD_LEVELS = { level1 = 1, level2 = 2, level3 = 3, level4 = 4, known = KNOWN, ignore = IGNORED, forget = NEW }
+
+local PAD_ACTS = {
+    next = function(m) pad_step(m, false) end,
+    prev = function(m) pad_step(m, false) end,
+    nextKnown = function(m) pad_step(m, true) end,
+    prevKnown = function(m) pad_step(m, true) end,
+    videoKnown = pad_known,
+    readKnown = pad_known,
+    videoExit = function() pad_play_on() end,
+    close = function() if active_token() then pad_close_word(false) end end,
+    readClose = function() if active_token() then pad_close_word(false) end end,
+    cycleGrade = function() pad_cycle() end,
+    knowAllOnPage = function()
+        local line = state.line
+        local n = 0
+        for i, t in ipairs((line and line.toks) or {}) do
+            if not t.g and (tonumber(t.st) or NEW) == NEW then
+                n = n + 1
+                send({ t = 'grade', id = line.id, tok = i, key = t.key, text = line.text:sub(t.s + 1, t.e), status = KNOWN })
+            end
+        end
+        say(n > 0 and (n .. (n == 1 and ' word known' or ' words known')) or 'nothing new in this line')
+    end,
+    say = function() speak_word() end,
+    askWord = function() with_panel(ask_ai) end,
+    translateWord = function() with_panel(translate_word) end,
+    translate = function()
+        with_panel(function()
+            local p = state.popup
+            local links = p and type(p.tools) == 'table' and type(p.tools.look) == 'table' and p.tools.look.links
+            local first = type(links) == 'table' and links[1]
+            if type(first) == 'table' and type(first.id) == 'string' then look_site(first.id, false)
+            else say('no dictionary link for this word') end
+        end)
+    end,
+    ankiPick = function() pick_anki() end,
+    ccWordBig = function()
+        if state.pinned then
+            local idx = state.pinned
+            pad_drop_pin()
+            state.hover = idx
+            draw()
+        elseif state.hover then
+            pad_pin()
+        else
+            say('no word open on the line')
+        end
+    end,
+    ccKeyPopup = function(m)
+        local big = pad.big
+        if big == nil then big = m.big == true end
+        pad.big = not big
+        say(pad.big and 'popup with the arrows: big' or 'popup with the arrows: small')
+    end,
+    panelScrollDown = function(m) pad_scroll(1, m.share) end,
+    panelScrollUp = function(m) pad_scroll(-1, m.share) end,
+    panelTall = function()
+        state.pad_tall = not state.pad_tall
+        draw_card()
+    end,
+    panelNext = function() pad_mark_move(1) end,
+    panelPrev = function() pad_mark_move(-1) end,
+    panelPress = function()
+        if not state.pinned or not pad.mark then return end
+        for _, r in ipairs(pad_marks()) do
+            if same_mark(r, pad.mark) then
+                pad_press_region(r)
+                return
+            end
+        end
+    end,
+    playPause = function()
+        if mp.get_property_native('pause') == true then pad_play_on()
+        else mp.set_property_native('pause', true) end
+    end,
+    ccNext = function() mp.commandv('sub-seek', '1') end,
+    ccPrev = function() mp.commandv('sub-seek', '-1') end,
+    ccReplay = function() replay() end,
+    ccAutoPause = function() toggle_auto_pause() end,
+    ccToggle = function() toggle() end,
+    ccEarlier = function(m) pad_timing(-(tonumber(m.step) or 0.25)) end,
+    ccLater = function(m) pad_timing(tonumber(m.step) or 0.25) end,
+    ccSnapNext = function() pad_snap(1) end,
+    ccSnapPrev = function() pad_snap(-1) end,
+}
+
+function handlers.pad(m)
+    if type(m.act) ~= 'string' then return end
+    local level = PAD_LEVELS[m.act]
+    if level then
+        if not m['repeat'] then grade(level) end
+        return
+    end
+    local act = PAD_ACTS[m.act]
+    -- What Sluka's words are needed for waits for Sluka's subtitles; the video's own keys do not.
+    local words = not (m.act == 'playPause' or m.act:find('^cc') and m.act ~= 'ccWordBig' and m.act ~= 'ccKeyPopup')
+    if words and (not state.enabled or not app.ready) then return end
+    if act then act(m)
+    else say(m.act .. ': not in mpv') end
+end
+
+-- Whether this player's window has the focus: the app's, for a controller's presses (pad.py).
+mp.observe_property('focused', 'native', function(_, v)
+    if type(v) == 'boolean' then send({ t = 'focus', on = v }) end
+end)
+end)()
 
 ----------------------------------------------------------------- the socket the app finds this player by
 

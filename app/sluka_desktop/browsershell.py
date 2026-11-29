@@ -572,6 +572,13 @@ def run_app(config: Config, page: str = "") -> int:
         host.mpv.start()
     if host.anki:
         host.anki.start()
+    try:
+        from . import pad
+
+        # The browser's windows are another program's: only an mpv player in front is told of presses.
+        host.pad = pad.start(config, host)
+    except Exception:
+        log.exception("the game controller could not be started")
 
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         sig = getattr(signal, name, None)
