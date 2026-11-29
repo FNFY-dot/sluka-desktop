@@ -8,7 +8,7 @@ and its subtitle box floating over any other program -- with the text of
 the game you are playing in it.
 It is the app made for Tails, with Windows' ways in place of Linux's.
 
-New in 0.16.3:
+New in 0.16.3: :video_game:
 
 - A game controller in mpv, and on the floating subtitles over a game,
   as on SlukaCC's video in a browser.  ✅ Tested with an 8BitDo Ultimate
