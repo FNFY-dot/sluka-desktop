@@ -568,3 +568,15 @@ def test_a_game_controller_on_the_floating_subtitles(browser, site):
     pad(page, "ccNext")
     assert "not on the floating subtitles" in page.locator("#toast").inner_text()
     assert not errors, errors
+
+
+def test_sluka_mode_s_badge(browser, site):
+    page, errors = open_bar(browser, site)
+    say_line(page)
+    page.evaluate("() => globalThis.__push({ t: 'padmode', on: true })")
+    page.wait_for_selector("#padMode:not([hidden])")
+    assert "Sluka mode" in page.locator("#padMode").inner_text()
+    assert "Sluka mode on" in page.locator("#toast").inner_text()
+    page.evaluate("() => globalThis.__push({ t: 'padmode', on: false })")
+    page.wait_for_selector("#padMode", state="hidden")
+    assert not errors, errors

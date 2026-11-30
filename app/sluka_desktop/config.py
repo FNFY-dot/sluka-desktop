@@ -468,7 +468,11 @@ class Config:
         self.pad_enabled = _as_bool(parser.get("controller", "enabled", fallback="yes"), True)
         only = parser.get("controller", "pad", fallback="any").strip().lower()
         self.pad_only = int(only) if only.isdigit() and 1 <= int(only) <= 16 else 0
-        self.pad_bar = _as_bool(parser.get("controller", "bar", fallback="yes"), True)
+        # bar: "toggle" (the floating subtitles take presses while Sluka mode is on: View and Menu held together),
+        # "yes" (always), "no" (never).
+        how = parser.get("controller", "bar", fallback="toggle").strip().lower()
+        self.pad_bar_how = "always" if how in ("yes", "always", "on", "true", "1") else "off" if how in ("no", "off", "never", "false", "0") else "toggle"
+        self.pad_bar = self.pad_bar_how != "off"
         # 0.1.0 called this "hook" and wrote "hook = no" into every config.ini as
         # its default, so that line says nothing about what its owner wants.
         self.mpv_attach = _as_bool(parser.get("mpv", "attach", fallback="yes"), True)

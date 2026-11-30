@@ -53,6 +53,13 @@ html, body {
 
 /* ------------------------------------------------------------ the bar */
 
+.bar .pad-mode {
+  position: absolute; right: 16px; bottom: 0; transform: translateY(55%); z-index: 2;
+  padding: 2px 9px; border-radius: 999px; font: 600 12px/18px system-ui, 'Segoe UI', Roboto, sans-serif; white-space: nowrap;
+  background: rgba(20, 20, 24, 0.86); color: #fff; box-shadow: 0 0 0 1px rgb(var(--accent) / 0.9);
+  pointer-events: none;
+}
+.bar .pad-mode[hidden] { display: none; }
 .bar {
   position: absolute;
   left: 0;

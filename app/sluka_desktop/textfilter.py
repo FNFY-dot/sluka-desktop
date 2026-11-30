@@ -6,7 +6,9 @@ A game draws its text in its own ways, and a hook sees it as the game has it:
 each letter sent two or more times (KiriKiri draws a line four times,
 CatSystem2 three), the whole line twice, the game's own layout codes in it
 ([r], {w}, <color=...>, \\C[2]), the lines broken where the game's text box
-ends.  These are the fixes LunaTranslator and Textractor offer, each a
+ends -- or a line as a game types it out, letter by letter, each step
+sent again whole ("な", "なる", "なるほ", "なるほど" in one: ななるなるほ
+なるほど).  These are the fixes LunaTranslator and Textractor offer, each a
 setting of the game text menu.  Nothing here knows which game it is.
 """
 
@@ -89,7 +91,7 @@ def undo_repeats(text: str, mode: str = "auto") -> str:
                 times = candidate
                 break
         if not times:
-            return text
+            return _undo_repeats_mostly(text, runs, letters)
     else:
         try:
             times = max(1, min(8, int(mode)))
@@ -106,13 +108,82 @@ def undo_repeats(text: str, mode: str = "auto") -> str:
     return "".join(out)
 
 
+def _undo_repeats_mostly(text: str, runs, letters) -> str:
+    """"auto" where a few runs break the pattern -- a punctuation mark or a space sent once among letters sent
+    twice ("ななるるほほどど!"), as some hooks have it: five runs or more, three in four of them or more of one
+    length or a multiple of it, the others one letter long, which no line as written looks like.  Those letters are made one, the rest
+    left as they came."""
+    if len(letters) < 5:
+        return text
+    for times in (4, 3, 2):
+        odd = [(ch, n) for ch, n in letters if n % times]
+        if len(odd) * 4 > len(letters) or any(n != 1 for _ch, n in odd):
+            continue
+        return "".join(ch * n if ch.isspace() or n % times else ch * (n // times) for ch, n in runs)
+    return text
+
+
+def undo_growing(text: str) -> str:
+    """A line as a game types it out, each step sent again whole and the steps run together ("な" "なる" "なるほ"
+    "なるほど": ななるなるほなるほど), the last step alone.  Three steps or more, each longer than the one
+    before it and the start of the last: no line as written looks like that."""
+    flat = text.replace("\n", "")
+    n = len(flat)
+    if n < 6 or n > 600:
+        return text
+    for size in range(n // 2, 1, -1):
+        last = flat[n - size:]
+        if len(set(last)) < 2:
+            continue
+        head = flat[: n - size]
+        steps = _steps(head, last)
+        if steps is not None and steps >= 2:
+            return last if "\n" not in text else text[len(text) - _tail_with_breaks(text, size):]
+    return text
+
+
+def _steps(head: str, last: str):
+    """How many steps ``head`` is made of -- each a start of ``last``, each longer than the one before; None if
+    it is not made so."""
+    memo: dict[tuple[int, int], int | None] = {}
+
+    def go(at: int, before: int):
+        if at == len(head):
+            return 0
+        key = (at, before)
+        if key in memo:
+            return memo[key]
+        found = None
+        for size in range(before + 1, min(len(last), len(head) - at + 1)):
+            if head.startswith(last[:size], at):
+                rest = go(at + size, size)
+                if rest is not None:
+                    found = rest + 1
+                    break
+        memo[key] = found
+        return found
+
+    return go(0, 0)
+
+
+def _tail_with_breaks(text: str, size: int) -> int:
+    """How long the end of ``text`` is that holds ``size`` letters other than line breaks."""
+    count = 0
+    for i in range(len(text) - 1, -1, -1):
+        if text[i] != "\n":
+            count += 1
+            if count == size:
+                return len(text) - i
+    return len(text)
+
+
 def undo_repeated_line(text: str) -> str:
     """A line sent two or more times in one ("ABCABC", or the same line under itself), sent once."""
     lines = [line for line in text.split("\n") if line.strip()]
     if len(lines) >= 2 and all(line == lines[0] for line in lines):
         return lines[0]
     flat = text.replace("\n", "")
-    for times in (2, 3, 4):
+    for times in (2, 3, 4, 5, 6, 7, 8):
         if len(flat) % times:
             continue
         part = flat[: len(flat) // times]
@@ -143,6 +214,7 @@ def clean(text: str, *, repeats: str = "auto", join: bool = True, codes: bool = 
         text = normalize(remove_codes(text))
     if repeats != "off":
         text = "\n".join(undo_repeats(line, repeats) for line in text.split("\n"))
+        text = undo_growing(text)
     text = undo_repeated_line(text)
     if join:
         text = join_lines(text)

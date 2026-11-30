@@ -21,9 +21,15 @@ On Windows the controllers are XInput's (an Xbox pad, an 8BitDo in its X-input m
 one); elsewhere the kernel's joystick devices (/dev/input/js*), as Chromium reads them.  Buttons are named by where
 they are, as Sluka names them: ``south`` is the bottom face button (an Xbox pad's A, an 8BitDo's B).
 
+Sluka mode: a game played with the controller sees every press too, so the floating subtitles take presses only
+while Sluka mode is on -- View and Menu (Select and Start) pressed together switch it on and off, and the bar shows a
+badge while it is.  mpv is not a game, and always gets them.
+
+Each press is written in the log: where it went, or why nowhere.
+
 [controller] in config.ini: ``enabled = no`` stops it; ``pad = 2`` listens to the second controller only (XInput's
-second, the second joystick device), so that a first one plays the game; ``bar = no`` leaves the floating subtitles
-out, for a game the controller would be playing at the same time.
+second, the second joystick device), so that a first one plays the game; ``bar = yes`` has the floating subtitles
+take presses without Sluka mode (a second controller of their own), ``bar = no`` never.
 """
 
 from __future__ import annotations
@@ -57,6 +63,9 @@ STICK_ON = 0.6
 STICK_OFF = 0.35
 #: A trigger counts as pressed past this, of 255 (XInput's own XINPUT_GAMEPAD_TRIGGER_THRESHOLD, as Chromium has it).
 TRIGGER_ON = 30
+#: Sluka mode's switch: View and Menu pressed together, the second within this of the first (neither then sent on).
+MODE_BUTTONS = ("select", "start")
+MODE_WITHIN = 0.15
 
 
 def _stick(x: float, y: float, held: set) -> set:
@@ -410,6 +419,14 @@ class Controller:
         self._now = now
         self.only = int(getattr(config, "pad_only", 0) or 0)
         self.bar_too = bool(getattr(config, "pad_bar", True))
+        how = getattr(config, "pad_bar_how", None)
+        self.bar_how = how if how in ("toggle", "always", "off") else ("always" if self.bar_too else "off")
+        #: Sluka mode: the floating subtitles take presses (bar_how "toggle").
+        self.sluka_mode = False
+        #: View or Menu just pressed: name -> until when it waits for the other (Sluka mode's switch).
+        self._pending: dict[str, float] = {}
+        #: Buttons that made the switch: their release not sent on.
+        self._swallowed: set[str] = set()
         if pads is None:
             pads = XInputPads() if WINDOWS else LinuxPads()
         self.pads = pads
@@ -471,12 +488,16 @@ class Controller:
         for number in [n for n in self._last if n not in found]:
             for name in sorted(self._last.pop(number)):
                 self._set(name, False, now)
+        for name, due in sorted(self._pending.items()):
+            if now >= due:
+                del self._pending[name]
+                self._press(name, now)
         for name, due in sorted(self._repeat_at.items()):
             if now < due:
                 continue
             target = self._went.get(name)
             # The window left while it was held: it stops here, and a press is needed again (lib/pad.js).
-            if target is None or self._target() is not target:
+            if target is None or self._target()[0] is not target:
                 del self._repeat_at[name]
                 continue
             self._send(target, {"t": "pad", "button": name, "down": True, "repeat": True})
@@ -488,22 +509,61 @@ class Controller:
             self._held[name] = count + 1
             if count:
                 return
-            target = self._target()
-            self._went[name] = target
-            if target is None:
-                return
-            self._send(target, {"t": "pad", "button": name, "down": True})
-            if name in DIRECTIONS:
-                self._repeat_at[name] = now + REPEAT_DELAY
+            if self.bar_how == "toggle" and name in MODE_BUTTONS:
+                other = MODE_BUTTONS[1] if name == MODE_BUTTONS[0] else MODE_BUTTONS[0]
+                if other in self._pending:
+                    # Both together: Sluka mode switched, and neither sent on.
+                    del self._pending[other]
+                    self._swallowed |= {name, other}
+                    self._switch_mode()
+                    return
+                if other not in self._held:
+                    self._pending[name] = now + MODE_WITHIN
+                    return
+            self._press(name, now)
             return
         if count > 1:
             self._held[name] = count - 1
             return
         self._held.pop(name, None)
+        if name in self._swallowed:
+            self._swallowed.discard(name)
+            return
+        if name in self._pending:
+            # Let go of before the other came: pressed after all, and let go.
+            del self._pending[name]
+            self._press(name, now)
         self._repeat_at.pop(name, None)
         target = self._went.pop(name, None)
         if target is not None:
             self._send(target, {"t": "pad", "button": name, "down": False})
+
+    def _press(self, name: str, now: float) -> None:
+        target, why = self._target()
+        self._went[name] = target
+        log.info("controller: %s -> %s", name, self._where(target) if target is not None else f"nowhere ({why})")
+        if target is None:
+            return
+        self._send(target, {"t": "pad", "button": name, "down": True})
+        if name in DIRECTIONS:
+            self._repeat_at[name] = now + REPEAT_DELAY
+
+    @staticmethod
+    def _where(target) -> str:
+        if getattr(target, "key", "") == "bar":
+            return "the floating subtitles"
+        pid = getattr(target, "pid", 0)
+        return f"mpv ({getattr(target, 'key', '?')}{f', process {pid}' if pid else ''})"
+
+    def _switch_mode(self) -> None:
+        self.sluka_mode = not self.sluka_mode
+        log.info("controller: Sluka mode %s", "on: the floating subtitles take presses" if self.sluka_mode else "off")
+        bar = getattr(self.host, "bar", None)
+        if bar is not None and hasattr(bar, "set_pad_mode"):
+            try:
+                bar.set_pad_mode(self.sluka_mode)
+            except Exception:
+                log.exception("the floating subtitles could not be told of Sluka mode")
 
     # ------------------------------------------------------------ whom for
 
@@ -520,18 +580,31 @@ class Controller:
         return [p for p in players if getattr(p, "key", "") not in ("bar", "vision") and getattr(p, "said_hello", False)
                 and getattr(p, "alive", True)]
 
-    def _bar(self):
-        """The floating subtitles' player, while they show a line."""
+    def _bar_why(self, mode: bool = True):
+        """The floating subtitles' player, while they show a line (and, with ``mode``, while Sluka mode lets them
+        take presses); else None and why not."""
         bar = getattr(self.host, "bar", None)
-        if bar is None or not self.bar_too or not bar.on or not bar.page_alive() or not getattr(bar, "_last_text", ""):
-            return None
+        if bar is None or self.bar_how == "off":
+            return None, "not mpv in front, and the floating subtitles are left out ([controller] bar = no)"
+        if not bar.on or not bar.page_alive():
+            return None, "not mpv in front, and the floating subtitles are off"
+        if not getattr(bar, "_last_text", ""):
+            return None, "not mpv in front, and the floating subtitles show no line"
         player = bar.player
-        return player if player is not None and player.alive and player.said_hello else None
+        if player is None or not player.alive or not player.said_hello:
+            return None, "the floating subtitles have not met Sluka's engine yet"
+        if mode and self.bar_how == "toggle" and not self.sluka_mode:
+            return None, "Sluka mode is off: View and Menu together switch it on"
+        return player, ""
+
+    def _bar(self):
+        return self._bar_why()[0]
 
     def _possible(self) -> bool:
-        return bool(self._players()) or self._bar() is not None
+        return bool(self._players()) or self._bar_why(mode=False)[0] is not None
 
     def _target(self):
+        """Whom a press is for, and, for none, why."""
         front = self.front()
         players = self._players()
         if front is not None:
@@ -539,21 +612,23 @@ class Controller:
             if kind == "pid":
                 for player in players:
                     if player.pid and player.pid == pid:
-                        return player
+                        return player, ""
                 # A player whose process the app does not know (a sandbox's): by what mpv says of its window.
                 for player in players:
                     if not player.pid and getattr(player, "focused", None) is True:
-                        return player
-                return self._bar()
+                        return player, ""
+                return self._bar_why()
             if kind == "bar":
-                return self._bar()
-            return None
+                return self._bar_why()
+            return None, "one of Sluka's own windows is in front" if kind in ("app", "own") else f"{kind} in front"
         # Nothing tells what is in front (Linux): mpv says whether its window has the focus.
         focused = [p for p in players if getattr(p, "focused", None) is True]
         if focused:
-            return focused[0]
+            return focused[0], ""
         unknown = [p for p in players if getattr(p, "focused", None) is None]
-        return unknown[0] if len(unknown) == 1 and len(players) == 1 else None
+        if len(unknown) == 1 and len(players) == 1:
+            return unknown[0], ""
+        return None, "no mpv window has the focus" if players else "no mpv player is open"
 
     def _send(self, target, message: dict) -> None:
         if getattr(target, "key", "") == "bar":
@@ -581,5 +656,9 @@ def start(config, host, front=None) -> Controller | None:
     if not getattr(controller.pads, "available", True):
         log.info("no game controller can be read on this computer")
         return None
+    if controller.bar_how == "toggle":
+        bar = getattr(host, "bar", None)
+        if bar is not None and hasattr(bar, "set_pad_mode"):
+            bar.set_pad_mode(False)
     controller.start()
     return controller

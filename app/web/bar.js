@@ -1454,8 +1454,26 @@ function fromEngine(m) {
 
 let placed = false;
 
+/** Sluka mode (pad.py): while on, the controller's presses come here, and a badge says so. */
+function padMode(m) {
+  let badge = document.getElementById('padMode');
+  if (!badge) {
+    badge = el('span', 'pad-mode', '🎮 Sluka mode');
+    badge.id = 'padMode';
+    badge.title = 'The controller works the floating subtitles (the game sees the presses too). View and Menu together: off.';
+    box.append(badge);
+  }
+  badge.hidden = !m.on;
+  if (!m.quiet) showToast(m.on ? 'Sluka mode on: the controller works the subtitles' : 'Sluka mode off', 2);
+  report();
+}
+
 function fromApp(m) {
   if (!m || typeof m.t !== 'string') return;
+  if (m.t === 'padmode') {
+    padMode(m);
+    return;
+  }
   if (m.t === 'state') {
     const s = m.state || {};
     for (const k of ['x', 'y', 'width', 'scale']) if (Number.isFinite(s[k])) state[k] = s[k];
@@ -1551,6 +1569,7 @@ function tellShape(force) {
       if (state.through) take(badge, [3, 3, 3, 3]);
     }
     if (state.through) take(badge, [2, 2, 2, 2], live);
+    take(document.getElementById('padMode'), [3, 3, 3, 3]);
   }
   // Room for the shadows round them, which reaches the line: the pointer can go from one to the other.
   take(card, [22, 12, 22, 32]);

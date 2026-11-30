@@ -1,4 +1,4 @@
-Sluka Desktop 0.16.4 for Windows
+Sluka Desktop 0.16.5 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -7,6 +7,28 @@ subtitles and word cards inside mpv, its words in Anki's review screen,
 and its subtitle box floating over any other program -- with the text of
 the game you are playing in it.
 It is the app made for Tails, with Windows' ways in place of Linux's.
+
+New in 0.16.5:
+
+- Sluka mode, for a game played with the controller: the floating
+  subtitles take the controller's presses only while it is on.  View and
+  Menu (Select and Start) pressed together switch it on and off, and the
+  bar shows a "🎮 Sluka mode" badge while it is on.  The game still sees
+  the presses: switch it on where the game waits (a dialogue box, its own
+  pause), and off to play.  mpv is not affected: it always takes them.
+  ([controller] bar = yes: always, without the switch -- for a second
+  controller of Sluka's own.)
+- The log says where each press went: "controller: right -> the floating
+  subtitles", or "-> nowhere (Sluka mode is off ...)", "(one of Sluka's
+  own windows is in front)" and so on.
+- A hook's text is cleaned up in two more ways (the game text menu's
+  "Letters sent more than once", as before): a line the game types out
+  letter by letter, each step sent again whole and run together
+  (ななるなるほなるほど: なるほど), and letters sent twice or more with a
+  punctuation mark or two sent once among them (ななるるほほどど!).  A line
+  sent up to eight times in one is sent once.  Lines as written are left
+  as they are.
+- Everything else is as in 0.16.4 (the add-on only says 0.16.5).
 
 New in 0.16.4:
 
@@ -546,7 +568,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.16.4.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.16.5.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -600,9 +622,9 @@ text from, say -- nothing is changed, and Setup says to close it and try
 again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
-Coming from 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0, 0.13.0,
+Coming from 0.16.4, 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0, 0.13.0,
 0.12.5, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0 or 0.11.0: the new Setup offers "Update
-Sluka Desktop to 0.16.4" on its page after the licence agreement.  From
+Sluka Desktop to 0.16.5" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -1000,13 +1022,18 @@ kept in data\bar.json.
 
 A game controller works on it as in mpv (section 4), the buttons that
 are about words and the panel: the D-pad through the line's words, Up
-known, Down put away, R and L held as there.  It is told of presses
-while it shows a line and a game -- or any program but mpv and Sluka's
-own windows -- is in front, or its own window was clicked.  What only a
-video has (the lines, play and pause) is said to be not here.  The game
-sees each press too: give Sluka a second controller of its own with
-[controller] pad = 2, or leave the floating subtitles out with
-[controller] bar = no (section 8).
+known, Down put away, R and L held as there -- while Sluka mode is on.
+The game sees each press too, so the bar takes them only then: View and
+Menu (Select and Start) pressed together switch Sluka mode on and off,
+and a "🎮 Sluka mode" badge shows on the bar's edge while it is on.
+Switch it on where the game waits for you (a dialogue box, its pause
+menu), read, and switch it off to play.  It is told of presses while it
+shows a line and a game -- or any program but mpv and Sluka's own
+windows -- is in front, or its own window was clicked.  What only a
+video has (the lines, play and pause) is said to be not here.  With a
+second controller of Sluka's own ([controller] pad = 2), [controller]
+bar = yes has the bar take its presses without Sluka mode;
+[controller] bar = no leaves the bar out (section 8).
 
 Its words are read by the same part of Sluka that reads mpv's subtitles,
 which runs whether or not mpv does ([mpv] enabled).  If clicks going
@@ -1443,7 +1470,9 @@ on every line. The ones Windows adds:
                                      (Windows' numbering, the light on an
                                      Xbox pad; on Tails /dev/input/js0 is 1),
                                      so that another plays the game
-    [controller] bar = yes           no: presses go to mpv only
+    [controller] bar = toggle        the floating subtitles take presses
+                                     while Sluka mode is on (View and Menu
+                                     together); yes: always; no: never
     (The [controller] lines are not written into config.ini: add them
     under a [controller] line of their own where one is wanted.)
 
@@ -1748,6 +1777,12 @@ Tested on Linux, with the same code that runs on Windows:
   out of its file by the extension's own reader, padded as a subtitle's.
   The bar's and Sluka Vision's Anki key, by a click and by its key; mpv's,
   drawn, pressed, with the file, its sound track and the frame.
+- (New in 0.16.5) The hook clean-up's new cases, and lines as written
+  that must not be touched by them.
+- (New in 0.16.5) Sluka mode: switched by View and Menu together (and
+  neither sent on), View or Menu alone still sent on, the bar taking
+  presses only while it is on, mpv whatever it is; the badge on the bar's
+  page; each press's way written in the log.
 - (New in 0.16.4) The Screen tab's pause and freeze keys and its "Show
   Sluka in screenshots and recordings", against the stand-in screen
   reader: the game paused and let go of (by the key, the tab left, an app
@@ -1949,7 +1984,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.16.4.exe --headless find
+      .\Sluka-Desktop-Setup-0.16.5.exe --headless find
 - (New in 0.12.0) Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -2056,6 +2091,10 @@ these are the differences that matter:
   one that does not has an older script in it: close it, open the video
   again. If mpv is a portable one: .\sluka install-mpv FOLDER. Then
   script.log (section 4).
+- A controller does nothing on the floating subtitles: is Sluka mode on
+  (View and Menu together; the badge on the bar)?  The log says, press by
+  press, where each went and why not ("controller: right -> nowhere
+  (...)").
 - A controller does nothing in mpv: is mpv's window the one in front
   (clicked once)?  Was the player opened after the update to 0.16.3 (an
   older script ignores the presses: open the video again)?  Is the
@@ -2160,7 +2199,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.16.4.exe --headless find
+      .\Sluka-Desktop-Setup-0.16.5.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2258,8 +2297,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.16.4.exe --headless license
+    .\Sluka-Desktop-Setup-0.16.5.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.16.4.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.16.5.exe --headless install --accept-license

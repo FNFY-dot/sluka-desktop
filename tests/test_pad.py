@@ -388,3 +388,52 @@ def test_the_bridge_keeps_whether_mpv_s_window_has_the_focus():
     player._line(b'{"event":"client-message","args":["sluka-mpv","{\\"t\\":\\"focus\\",\\"on\\":false}"]}')
     # The app's own: the engine is not told.
     assert player.focused is False and got[-1]["t"] == "hello"
+
+
+class Toggle(Config):
+    pad_bar_how = "toggle"
+
+
+def test_sluka_mode_lets_the_floating_subtitles_take_presses(caplog):
+    bar = FakeBar()
+    modes = []
+    bar.set_pad_mode = modes.append
+    c, pads, clock = controller(Host(None, bar), front=lambda: ("pid", 5), config=Toggle)
+    with caplog.at_level("INFO", logger="sluka.pad"):
+        press(c, pads, "right")
+        press(c, pads)
+    assert bar.got == []
+    assert any("nowhere (Sluka mode is off" in r.getMessage() for r in caplog.records)
+    # View and Menu together: Sluka mode on, neither sent on.
+    press(c, pads, "select")
+    press(c, pads, "select", "start")
+    press(c, pads)
+    assert c.sluka_mode and modes == [True] and bar.got == []
+    press(c, pads, "right")
+    press(c, pads)
+    assert [m["button"] for m in bar.got] == ["right", "right"]
+    # View alone, held past the moment Menu could come: sent on, as itself.
+    bar.got.clear()
+    press(c, pads, "select")
+    clock.t += pad.MODE_WITHIN + 0.01
+    c.step()
+    press(c, pads)
+    assert bar.got == [{"t": "pad", "button": "select", "down": True}, {"t": "pad", "button": "select", "down": False}]
+    # Tapped quicker than that: sent on all the same.
+    bar.got.clear()
+    press(c, pads, "start")
+    press(c, pads)
+    assert [m["down"] for m in bar.got] == [True, False]
+    # Both again: off.
+    press(c, pads, "start", "select")
+    press(c, pads)
+    assert not c.sluka_mode and modes == [True, False]
+
+
+def test_mpv_takes_presses_whatever_sluka_mode_is(caplog):
+    mpv = FakeMpv(FakePlayer("mpv:1", pid=11))
+    c, pads, _clock = controller(Host(mpv, FakeBar()), front=lambda: ("pid", 11), config=Toggle)
+    with caplog.at_level("INFO", logger="sluka.pad"):
+        press(c, pads, "south")
+    assert [k for k, _m in mpv.got] == ["mpv:1"]
+    assert any("south -> mpv (mpv:1, process 11)" in r.getMessage() for r in caplog.records)

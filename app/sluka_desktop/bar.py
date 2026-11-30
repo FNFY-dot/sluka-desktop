@@ -76,6 +76,8 @@ class Bar:
         #: The window's side (winshell.Shell): open_bar, close_bar, bar_shape, bar_through, bar_to_monitor.  Set by the app.
         self.shell = None
         self.player: BarPlayer | None = None
+        #: Sluka mode (pad.py): None where the controller's switch is not used; else whether it is on, for the page's badge.
+        self.pad_mode: bool | None = None
         self._lock = threading.RLock()
         self._queue: collections.deque = collections.deque(maxlen=QUEUE_MOST)
         self._waiting: list[tuple[float, callable]] = []
@@ -256,6 +258,12 @@ class Bar:
         self.to_page(message)
         return {"ok": True, "on": self.on, "shown": self.on and self.page_alive()}
 
+    def set_pad_mode(self, on: bool | None) -> None:
+        """Sluka mode, from the controller (pad.py): shown on the bar as a badge while on."""
+        self.pad_mode = on
+        if on is not None:
+            self.to_page({"t": "padmode", "on": bool(on)})
+
     def page_alive(self) -> bool:
         return time.time() - self._last_poll < POLL_SECONDS + 15
 
@@ -361,6 +369,8 @@ class Bar:
                 old(json_response({"msgs": [], "superseded": True}))
             self.page_gone()
             first = [{"t": "state", "state": dict(self.state), "engine": self._engine() is not None}]
+            if self.pad_mode is not None:
+                first.append({"t": "padmode", "on": bool(self.pad_mode), "quiet": True})
             if last:
                 again = {"t": "text", "text": last, "at": time.time()}
                 if self._last_lang:

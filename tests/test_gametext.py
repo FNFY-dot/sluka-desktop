@@ -62,6 +62,20 @@ def times(text, n):
     ("Hello\nworld", "Hello world"),
     ("  前後の空白\u200b  ", "前後の空白"),
     ("A\u0007B", "AB"),
+    # A line typed out, each step sent again whole, run together (as some Ace Attorney hooks send it).
+    ("ななるなるほなるほど", "なるほど"),
+    ("異異議異議あ異議あり異議あり！", "異議あり！"),
+    # Letters sent twice, a punctuation mark once.
+    ("ななるるほほどど!", "なるほど!"),
+    ("成成歩歩堂堂龍龍一一　弁弁護護士士", "成歩堂龍一　弁護士"),
+    # A line sent five times in one.
+    ("異議あり！" * 5, "異議あり！"),
+    # Lines as written, left as they are.
+    ("ぱぱぱぱっと", "ぱぱぱぱっと"),
+    ("いいいいいいい!?", "いいいいいいい!?"),
+    ("やややめてよ", "やややめてよ"),
+    ("そうそうそうだね", "そうそうそうだね"),
+    ("ああっ、ここここだよ", "ああっ、ここここだよ"),
 ])
 def test_a_games_text_is_tidied(raw, shown):
     assert textfilter.clean(raw) == shown
