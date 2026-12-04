@@ -154,6 +154,22 @@ def test_the_screen_tab_and_a_box_in_no_window():
     assert stretch(clock, g.host.bar, 60, 1128.0) == 0
 
 
+def test_the_audio_tab_listening_to_the_game_in_front():
+    g = games("audio")
+    listened = {"pid": 4242}
+    g.audio = SimpleNamespace(listened_pid=lambda: listened["pid"])
+    clock = PlayClock(g, idle=lambda: 0.0, pads=NoPads())
+    # Told as the floating subtitles' (where its lines go).
+    assert near(stretch(clock, g.host.bar, 60, 1000.0), 60)
+    # Another program in front, or the tab not listening: not played.
+    g.procs.foreground = 5
+    assert stretch(clock, g.host.bar, 60, 1064.0) == 0
+    g.procs.foreground = 4242
+    listened["pid"] = 0
+    assert stretch(clock, g.host.bar, 60, 1128.0) == 0
+    assert g.vision.said == []
+
+
 def test_sluka_vision_is_told_as_its_own_and_another_tab_is_told_apart():
     g = games("vision")
     clock = PlayClock(g, idle=lambda: 0.0, pads=NoPads())

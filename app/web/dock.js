@@ -249,6 +249,26 @@
       border-radius: 6px; font-size: 15px; line-height: 22px; }
     .keyrow .x:hover { background: rgb(var(--chip) / var(--chip-hover-a)); color: rgb(var(--ink)); }
     .keys .note { margin: 4px 0 0; }
+    .dl { margin: 8px 0; padding: 9px 12px; border-radius: 10px; background: rgb(var(--chip) / var(--chip-a)); }
+    .dl .dlhead { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+    .dl .dlhead b { font-weight: 650; }
+    .dl .dlhead .size { margin-left: auto; font-size: 12px; color: rgb(var(--ink3)); white-space: nowrap; }
+    .dl .model { font-size: 11.5px; color: rgb(var(--ink2)); }
+    .dl .about { font-size: 12px; color: rgb(var(--body)); margin-top: 3px; }
+    .dl .src { font-size: 11px; color: rgb(var(--ink3)); margin-top: 6px; overflow-wrap: anywhere; user-select: text; }
+    .dl .row { margin: 7px 0 0; }
+    .dl .bar { margin-top: 7px; }
+    .dl .st { font-size: 12px; color: rgb(var(--ink2)); margin-top: 4px; }
+    .dl .st[data-tone='bad'] { color: rgb(var(--bad)); }
+    .dl .st[data-tone='live'] { color: rgb(var(--good)); }
+    .tag.warn { background: rgb(var(--warn) / .16); color: rgb(var(--warn)); }
+    .needs { margin: 10px 0; padding: 9px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgb(var(--warn) / .5); background: rgb(var(--warn) / .07); }
+    .needs > b { font-weight: 650; }
+    .needs ul { margin: 4px 0 2px; padding-left: 17px; }
+    .needs li { margin: 4px 0; font-size: 12px; color: rgb(var(--body)); }
+    .needs li b { font-weight: 650; }
+    .needs .small { margin-top: 4px; }
+    .sec { margin: 14px 0 2px; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: rgb(var(--ink2)); }
   `;
 
   const SUBTITLES = '<svg viewBox="0 0 16 16" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'
@@ -573,6 +593,13 @@
       if (!(v.window || v.target)) return '';
       return ['behind', 'hidden', 'picking'].includes(status) ? 'wait' : 'live';
     }
+    if (s.mode === 'audio') {
+      const au = s.audio || {};
+      const status = typeof au.status === 'string' ? au.status : au.status?.state;
+      if (status === 'failed') return 'bad';
+      if (!au.listening) return '';
+      return status === 'starting' ? 'wait' : 'live';
+    }
     return 'other';
   }
   function showDot(s) {
@@ -605,6 +632,29 @@
     }
     ui.procs.disabled = false;
     ui.hook.disabled = !ui.procs.value;
+    audioProcesses();
+  }
+
+  /** The Audio tab's programs: the same list, the game listened to (or the game hooked) chosen. */
+  function audioProcesses() {
+    const A = ui.audio;
+    if (!A) return;
+    const keep = A.procs.value;
+    const list = processes || [];
+    A.procs.replaceChildren(el('option', { value: '', text: list.length ? 'Choose the game…' : 'No program with a window found' }));
+    for (const p of list) {
+      const title = p.title && p.title !== p.exe ? `${p.title} — ${p.exe}` : p.exe;
+      A.procs.append(el('option', { value: String(p.pid), text: `${p.current ? '● ' : ''}${title}` }));
+    }
+    const wanted = String(state?.audio?.target?.pid || '');
+    const has = (pid) => pid && list.some((p) => String(p.pid) === pid);
+    if (has(keep)) A.procs.value = keep;
+    else if (has(wanted)) A.procs.value = wanted;
+    else {
+      const first = list.find((p) => p.current) || list.find((p) => p.known);
+      if (first) A.procs.value = String(first.pid);
+    }
+    A.listen.disabled = !A.procs.value;
   }
 
   function option(label, note, key) {
@@ -628,7 +678,7 @@
     ui = { opts: {} };
     const tabs = el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Where the lines come from' });
     ui.tabs = {};
-    for (const [mode, label] of [['game', 'Game'], ['screen', 'Screen'], ['clipboard', 'Clipboard'], ['vision', 'Sluka Vision'], ['off', 'Off']]) {
+    for (const [mode, label] of [['game', 'Game'], ['screen', 'Screen'], ['clipboard', 'Clipboard'], ['audio', 'Audio'], ['vision', 'Sluka Vision'], ['off', 'Off']]) {
       const tab = el('button', { type: 'button', role: 'tab', 'aria-selected': 'false', text: label, dataset: { mode } });
       tab.addEventListener('click', async () => {
         if (state) {
@@ -638,6 +688,7 @@
         await call('games/mode', { mode });
         if (mode === 'screen') call('games/ocr-engines', {});
         if (mode === 'vision') call('games/vision-engines', {});
+        if (mode === 'audio') loadProcesses();
       });
       ui.tabs[mode] = tab;
       tabs.append(tab);
@@ -914,11 +965,103 @@
       option('Read again by itself as the window changes', 'Once what it shows has changed and settled; its key reads at once too', 'vision_auto'),
       visionKeys, visionSettings, ui.visionHint, visionLog);
 
+    // ---- audio subtitles (speech.py): what the game's characters say, heard
+    const A = ui.audio = { rows: {}, confirm: '', timer: 0, listenError: '', rowErrors: {}, langKey: '' };
+    A.notHere = el('div', { class: 'card', hidden: true },
+      el('b', { text: 'Audio subtitles need Windows' }),
+      el('p', { class: 'small', text: 'Windows 10 (version 2004) or later hands a program the sound of one other program, which is what '
+        + 'Sluka listens to. Here, the other tabs take a game’s lines.' }));
+    A.procs = el('select', { class: 'grow', 'aria-label': 'The game to listen to' });
+    A.procs.addEventListener('change', () => { A.listen.disabled = !A.procs.value; });
+    const audioListen = async (pid) => {
+      if (!pid) return;
+      A.listenError = '';
+      const answer = await call('games/audio-listen', { pid });
+      A.listenError = answer.ok ? '' : answer.error || 'Sluka could not listen to it.';
+      render();
+    };
+    A.listen = el('button', { type: 'button', class: 'btn primary', text: 'Listen', disabled: true,
+      onclick: () => audioListen(Number(A.procs.value)) });
+    A.pick = el('button', { type: 'button', class: 'btn quiet', text: 'Or click on the game’s window',
+      onclick: () => call('games/audio-pick', { seconds: 10 }) });
+    A.error = el('div', { class: 'err', hidden: true });
+    A.chooser = el('div', {},
+      el('div', { class: 'row' }, A.procs,
+        el('button', { type: 'button', class: 'icon', title: 'Look for programs again', 'aria-label': 'Look for programs again',
+          html: AGAIN, onclick: loadProcesses }),
+        A.listen),
+      el('div', { class: 'row' }, A.pick));
+    A.name = el('div', { class: 'name' });
+    A.how = el('div', { class: 'how' });
+    A.stop = el('button', { type: 'button', class: 'btn', text: 'Stop', onclick: () => call('games/audio-stop', {}) });
+    A.again = el('button', { type: 'button', class: 'btn primary', text: 'Listen again',
+      onclick: () => audioListen(Number(state?.audio?.target?.pid || 0)) });
+    A.heard = el('div', { class: 'read none' });
+    A.when = el('div', { class: 'small' });
+    A.card = el('div', { class: 'card', hidden: true },
+      el('div', { class: 'boxstate' }, el('div', { class: 'what' }, A.name, A.how), A.stop, A.again),
+      A.heard, A.when);
+    A.setup = el('p', { class: 'note', hidden: true });
+    A.cards = el('div', { class: 'small' });
+    A.needs = el('div', { class: 'needs' },
+      el('b', { text: 'Before you download: what audio subtitles need' }),
+      el('ul', {},
+        el('li', { text: 'Windows 10 (version 2004) or later, 64-bit, with the game’s sound coming out of Windows as usual.' }),
+        el('li', {}, el('b', { text: 'With an NVIDIA graphics card' }), ' (GeForce GTX 10-series or newer — a GTX 1660 is plenty — '
+          + 'and a driver from 2023 or later): the NVIDIA engine and the General model keep up with any game. They take about '
+          + '1.5 GB of the card’s memory, which the game needs too: where a game fills it, choose Small.'),
+        el('li', {}, el('b', { text: 'Without one' }), ', the processor engine: a recent processor with 4 cores or more and 8 GB '
+          + 'of memory runs Small well, and the General model may fall seconds behind there. On an older or weaker PC, Base or Tiny.'),
+        el('li', { text: 'Disk space: 4 MB for the processor engine or 460 MB for the NVIDIA one, and 32 to 574 MB for each model.' }),
+        el('li', { text: 'A line shows about 1 to 3 seconds after it is said (more on the processor alone). Speech over loud music, '
+          + 'shouting, or several voices at once is heard less well, and every model mishears at times: where a line looks '
+          + 'wrong, trust your ears.' })),
+      A.cards);
+    A.engines = el('div', {});
+    A.models = el('div', {});
+    A.modelNote = el('p', { class: 'note', hidden: true });
+    A.used = el('div', { class: 'small grow' });
+    A.removeAll = el('button', { type: 'button', class: 'btn', text: 'Remove everything',
+      onclick: () => audioConfirm('all', () => call('games/audio-remove-all', {})) });
+    A.lang = el('select', { class: 'wide', 'aria-label': 'Language listened for' });
+    A.lang.addEventListener('change', () => call('games/settings', { settings: { audio_lang: A.lang.value } }));
+    const audioSettings = el('details', { class: 'more' }, el('summary', { text: 'Audio settings' }),
+      el('div', { class: 'field' }, el('span', {}, 'Language listened for',
+        el('small', { text: 'Sluka’s language: the one you are reading in Sluka now' })), A.lang),
+      chooser('Speech engine', 'Automatic: the NVIDIA one where there is an NVIDIA card', 'audio_engine',
+        [['auto', 'Automatic'], ['nvidia', 'The NVIDIA graphics card'], ['cpu', 'The processor']]));
+    A.licences = el('ul', { class: 'small' });
+    const audioLegal = el('details', { class: 'more' }, el('summary', { text: 'Licences, and where each comes from' }),
+      el('p', { class: 'small', text: 'None of these comes with Sluka Desktop. Each is downloaded only when you ask, from its '
+        + 'publisher’s own page, and checked against the checksum its publisher gives before it is used. Remove takes one away '
+        + 'again, Remove everything all of them — and uninstalling Sluka Desktop takes them away too.' }),
+      A.licences,
+      el('p', { class: 'small', text: 'The NVIDIA engine has NVIDIA’s CUDA libraries in it, as whisper.cpp releases it: NVIDIA’s '
+        + 'CUDA licence lets them go with the programs that use them. Kotoba-Whisper was trained on ReazonSpeech, Japanese '
+        + 'broadcast speech, whose own terms keep that data to information analysis (article 30-4 of Japan’s copyright law); '
+        + 'Kotoba Technologies publish the model itself under the Apache 2.0 licence.' }),
+      el('p', { class: 'small', text: 'The game’s sound is heard on this computer only: none of it is written to disk or sent '
+        + 'anywhere. What is heard goes to the floating subtitles, as a game’s text does.' }));
+    A.log = el('pre', { class: 'log' });
+    ui.logs.push(A.log);
+    const audioLog = el('details', { class: 'more' }, el('summary', { text: 'What Sluka says' }), A.log);
+    A.main = el('div', {},
+      A.setup, A.chooser, A.error, A.card,
+      A.needs,
+      el('div', { class: 'sec', text: 'Speech engine' }), A.engines,
+      el('div', { class: 'sec', text: 'Models' }), A.modelNote, A.models,
+      el('div', { class: 'row' }, A.used, A.removeAll),
+      audioSettings, audioLegal, audioLog);
+    const audioPane = el('div', { dataset: { pane: 'audio' } },
+      el('p', { text: 'Sluka listens to the game’s own sound and writes down what its characters say, as lines for the floating '
+        + 'subtitles — offline, on this computer. For games whose lines are spoken but not written, or written too quickly to read.' }),
+      A.notHere, A.main);
+
     const offPane = el('div', { dataset: { pane: 'off' } },
       el('p', { text: 'Sluka takes no text from games or other programs. The floating subtitles still show what is sent to their '
         + 'address (see the README).' }));
 
-    ui.panes = { game: gamePane, screen: screenPane, clipboard: clipPane, vision: visionPane, off: offPane };
+    ui.panes = { game: gamePane, screen: screenPane, clipboard: clipPane, audio: audioPane, vision: visionPane, off: offPane };
     ui.pill = el('span', { class: 'pill' });
     ui.lastText = el('span', { class: 'txt' });
     ui.lastWhen = el('span', {});
@@ -927,7 +1070,7 @@
       el('header', {}, el('h2', {}, 'Game text', ui.pill),
         el('button', { type: 'button', class: 'icon', title: 'Close', 'aria-label': 'Close', html: CLOSE, onclick: closePanel })),
       tabs,
-      el('div', { class: 'body' }, gamePane, screenPane, clipPane, visionPane, offPane),
+      el('div', { class: 'body' }, gamePane, screenPane, clipPane, audioPane, visionPane, offPane),
       ui.footer);
     panel.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -1006,6 +1149,8 @@
       game: s.game ? (STATES[s.game.state]?.[0] || '').toLowerCase() : 'no game',
       screen: s.screen?.selecting ? 'dragging' : box ? (SCREEN_STATES[box.state]?.[0] || '').replace(/…$/, '').toLowerCase() : 'no box',
       vision: s.vision?.picking ? 'choosing' : s.vision?.target ? (s.vision.status?.state === 'reading' ? 'reading' : 'watching') : 'no window',
+      audio: s.audio?.picking ? 'choosing' : s.audio?.listening ? (s.audio.status?.state === 'starting' ? 'loading' : 'listening')
+        : s.audio?.status?.state === 'failed' ? 'stopped' : 'not listening',
     }[s.mode];
     ui.pill.textContent = pillText || '';
     if (t) ui.pill.dataset.tone = t;
@@ -1066,6 +1211,7 @@
     renderThreads(s);
     renderScreen(s);
     renderVision(s);
+    renderAudio(s);
 
     // the clipboard
     const clip = s.clipboard || {};
@@ -1312,6 +1458,230 @@
           ? 'The game’s own window is read: Sluka Vision’s words show in screenshots and recordings.'
           : 'While the screen is read, Sluka’s words and windows are left out of screenshots and recordings, so that it never reads '
             + 'itself back. To have them in your recordings, read the game’s own window (Sluka Vision settings).');
+  }
+
+  /* ------------------------------------------------------------------ the Audio tab */
+
+  /** A size, as a person reads one. */
+  function bytes(n) {
+    n = Number(n) || 0;
+    if (n >= 1e9) return `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)} GB`;
+    if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)} MB`;
+    if (n >= 1e3) return `${Math.round(n / 1e3)} KB`;
+    return `${Math.round(n)} bytes`;
+  }
+
+  /** Something that takes downloads away: done at a second click, within a few seconds of the first. */
+  function audioConfirm(id, act) {
+    const A = ui.audio;
+    clearTimeout(A.timer);
+    if (A.confirm === id) {
+      A.confirm = '';
+      act().then((answer) => {
+        if (answer && answer.ok === false && answer.error) A.rowErrors[id] = answer.error;
+        render();
+      });
+    } else {
+      A.confirm = id;
+      A.timer = setTimeout(() => { A.confirm = ''; render(); }, 4000);
+    }
+    render();
+  }
+
+  const AUDIO_GOING = ['queued', 'asking', 'downloading', 'checking', 'unpacking', 'removing'];
+  const AUDIO_STATES = {
+    starting: ['Loading the model…', 'wait'], listening: ['Listening', 'live'], hearing: ['Hearing a line…', 'live'],
+    writing: ['Writing down what was said…', 'live'], stopped: ['Stopped', ''], ended: ['The game has closed', ''],
+    failed: ['Stopped', 'bad'],
+  };
+
+  function audioRow(item) {
+    const A = ui.audio;
+    const r = {};
+    r.name = el('b');
+    r.tag = el('span', { class: 'tag sug', hidden: true });
+    r.size = el('span', { class: 'size' });
+    r.model = el('div', { class: 'model' });
+    r.about = el('div', { class: 'about' });
+    r.fill = el('i');
+    r.bar = el('div', { class: 'bar', hidden: true }, r.fill);
+    r.st = el('div', { class: 'st', hidden: true });
+    r.get = el('button', { type: 'button', class: 'btn primary', text: 'Download', onclick: async () => {
+      delete A.rowErrors[item.id];
+      const answer = await call('games/audio-download', { id: item.id });
+      if (answer && answer.ok === false) A.rowErrors[item.id] = answer.error || 'It could not be downloaded.';
+      render();
+    } });
+    r.stop = el('button', { type: 'button', class: 'btn', text: 'Stop', title: 'What came is kept: Resume goes on from there',
+      onclick: () => call('games/audio-stop-download', { id: item.id }) });
+    r.use = el('button', { type: 'button', class: 'btn', text: 'Use',
+      onclick: () => call('games/settings', { settings: { audio_model: item.id } }) });
+    r.remove = el('button', { type: 'button', class: 'btn', text: 'Remove',
+      onclick: () => { delete A.rowErrors[item.id]; audioConfirm(item.id, () => call('games/audio-remove', { id: item.id })); } });
+    r.src = el('div', { class: 'src' });
+    r.node = el('div', { class: 'dl', dataset: { id: item.id } },
+      el('div', { class: 'dlhead' }, r.name, r.tag, r.size), r.model, r.about, r.bar, r.st,
+      el('div', { class: 'row' }, r.get, r.stop, r.use, el('span', { class: 'grow' }), r.remove), r.src);
+    return r;
+  }
+
+  function renderAudioRow(r, item, a) {
+    const A = ui.audio;
+    const job = item.job || null;
+    const st = job ? job.state : '';
+    const going = AUDIO_GOING.includes(st);
+    const partial = !!(job && !going && job.got > 0);
+    r.name.textContent = item.name;
+    r.model.textContent = item.model || '';
+    r.model.hidden = !item.model;
+    r.about.textContent = item.note;
+    r.size.textContent = bytes((job && job.total) || item.size);
+    let tag = '';
+    let tagClass = 'tag sug';
+    if (item.installed && item.used && item.kind !== 'helper') [tag, tagClass] = ['In use', 'tag got'];
+    else if (item.id === 'engine-nvidia' && a.nvidia) tag = 'For your card';
+    else if (item.id === 'engine-cpu' && !a.nvidia) tag = 'For this PC';
+    else if (item.default) tag = 'Default';
+    else if (item.only === 'ja') tag = 'Japanese';
+    r.tag.textContent = tag;
+    r.tag.className = tagClass;
+    r.tag.hidden = !tag;
+    const total = job ? job.total || item.size : item.size;
+    r.bar.hidden = !(going || partial) || st === 'queued' || st === 'asking';
+    r.fill.style.width = `${total ? Math.min(100, Math.round(((job ? job.got : 0) / total) * 100)) : 0}%`;
+    let text = '';
+    let tone = '';
+    if (st === 'queued') text = 'Waiting for the download before it…';
+    else if (st === 'asking') text = 'Asking its publisher for its checksum…';
+    else if (st === 'downloading') {
+      const left = job.rate > 0 && job.total ? Math.max(0, (job.total - job.got) / job.rate) : 0;
+      text = `${bytes(job.got)} of ${bytes(job.total || item.size)}${job.rate > 0 ? ` · ${bytes(job.rate)}/s` : ''}`
+        + `${left > 0 ? ` · about ${left >= 90 ? `${Math.round(left / 60)} min` : `${Math.max(1, Math.round(left))} s`} left` : ''}`;
+    } else if (st === 'checking') text = 'Checking that it is the very file its publisher gives…';
+    else if (st === 'unpacking') text = 'Unpacking…';
+    else if (st === 'removing') text = 'Removing…';
+    else if (st === 'stopped') text = `Stopped at ${bytes(job.got)} of ${bytes(job.total || item.size)}: Resume goes on from there.`;
+    else if (st === 'failed') [text, tone] = [job.error || 'It could not be downloaded.', 'bad'];
+    else if (item.installed) [text, tone] = [item.kind === 'model' && item.chosen ? 'Downloaded · chosen' : 'Downloaded', 'live'];
+    if (A.rowErrors[item.id]) [text, tone] = [A.rowErrors[item.id], 'bad'];
+    r.st.textContent = text;
+    r.st.hidden = !text;
+    if (tone) r.st.dataset.tone = tone;
+    else delete r.st.dataset.tone;
+    r.get.hidden = item.installed || going;
+    r.get.textContent = partial ? 'Resume' : st === 'failed' ? 'Try again' : `Download (${bytes(item.size)})`;
+    r.stop.hidden = !going || st === 'removing';
+    r.use.hidden = item.kind !== 'model' || !item.installed;
+    r.use.disabled = !!item.chosen;
+    r.use.textContent = item.chosen ? 'Chosen' : 'Use';
+    r.remove.hidden = !(item.installed || partial);
+    r.remove.textContent = A.confirm === item.id ? 'Click again to remove' : item.installed ? 'Remove' : 'Discard';
+    r.src.textContent = `${item.kind === 'engine' ? 'whisper.cpp' : item.model || item.name} — by ${item.by} · ${item.licence} · ${item.page}`;
+  }
+
+  function renderAudio(s) {
+    const A = ui.audio;
+    if (!A) return;
+    const a = s.audio;
+    A.notHere.hidden = !!(a && a.here);
+    A.main.hidden = !(a && a.here);
+    if (!a || !a.here) return;
+    const status = a.status || {};
+    const target = a.target;
+    const items = a.items || [];
+    const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+    const engine = byId[a.engine?.id];
+    const model = byId[a.model?.id];
+
+    // what is listened to
+    A.setup.hidden = !!a.ready;
+    A.setup.textContent = !engine && !model ? 'Download a speech engine and a model (below), then choose the game.'
+      : !engine ? 'Download a speech engine (below), then choose the game.' : 'Download a model (below), then choose the game.';
+    A.chooser.hidden = !a.ready || !!a.listening;
+    A.listen.disabled = !A.procs.value;
+    A.pick.textContent = a.picking ? `Click on the game’s window now… (${Math.ceil(a.picking)} s, click here to stop)` : 'Or click on the game’s window';
+    const error = A.listenError || (!a.listening && status.state !== 'failed' ? a.error : '') || '';
+    A.error.hidden = !error;
+    A.error.textContent = error;
+    A.card.hidden = !target;
+    if (target) {
+      A.name.textContent = target.title && target.exe && target.title !== target.exe ? `${target.title} — ${target.exe}` : target.title || target.exe || 'the game';
+      const [label, tone] = AUDIO_STATES[status.state] || ['', ''];
+      const parts = [];
+      if (status.state === 'failed' || status.state === 'stopped') parts.push(status.text || label);
+      else if (label) parts.push(label);
+      if (a.listening && model) parts.push(`${model.name} model on ${engine ? (engine.gpu ? 'the NVIDIA card' : 'the processor') : '—'}`);
+      if (a.listening && a.lang?.name) parts.push(a.lang.name);
+      A.how.textContent = parts.filter(Boolean).join(' · ');
+      if (tone) A.how.dataset.tone = tone;
+      else delete A.how.dataset.tone;
+      A.stop.hidden = !a.listening;
+      A.again.hidden = !!a.listening || !a.ready || status.state === 'ended';
+      const last = a.last || {};
+      A.heard.textContent = last.text || (last.heard ? `Not taken as speech: “${last.heard}”` : a.listening ? 'Nothing heard yet.' : '');
+      A.heard.classList.toggle('none', !last.text);
+      A.heard.hidden = !A.heard.textContent;
+      const when = last.at ? `Heard ${ago(last.at)}: ${last.seconds} s of sound, written down in ${(last.ms / 1000).toFixed(1)} s.` : '';
+      A.when.textContent = when + (a.dropped ? ` ${a.dropped} line${a.dropped === 1 ? ' was' : 's were'} skipped: the model is too slow for this PC.` : '');
+      A.when.hidden = !A.when.textContent;
+    }
+
+    // this computer
+    const nvidiaName = (a.cards || []).find((n) => /nvidia/i.test(n));
+    A.cards.textContent = nvidiaName ? `Graphics card here: ${nvidiaName} — the NVIDIA engine is the one for it.`
+      : a.nvidia ? 'An NVIDIA driver is installed here: the NVIDIA engine is the one for this PC.'
+        : (a.cards || []).length ? `Graphics card here: ${a.cards.join(', ')} — not NVIDIA’s, so the processor engine is the one for this PC.`
+          : 'No NVIDIA graphics card was found here: the processor engine is the one for this PC.';
+
+    // what can be downloaded
+    for (const item of items) {
+      let r = A.rows[item.id];
+      if (!r) {
+        r = A.rows[item.id] = audioRow(item);
+        (item.kind === 'model' ? A.models : A.engines).append(r.node);
+      }
+      r.node.hidden = !item.offered;
+      renderAudioRow(r, item, a);
+    }
+    const why = [a.model?.why && model ? `Listening with the ${model.name} model: ${a.model.why}.` : '',
+      a.engine?.why && engine ? `Listening on ${engine.gpu ? 'the NVIDIA card' : 'the processor'}: ${a.engine.why}.` : '',
+      a.lang?.why ? `${a.lang.why}.` : ''].filter(Boolean).join(' ');
+    A.modelNote.textContent = why;
+    A.modelNote.hidden = !why;
+    const anything = a.used > 0 || items.some((i) => i.installed || i.job);
+    A.used.textContent = `${anything ? `${bytes(a.used)} downloaded, in ${a.folder}` : 'Nothing downloaded yet'}`
+      + `${a.free >= 0 ? ` · ${bytes(a.free)} free on the disk` : ''}`;
+    A.removeAll.hidden = !anything;
+    A.removeAll.textContent = A.confirm === 'all' ? 'Click again to remove everything' : 'Remove everything';
+    if (A.rowErrors.all) {
+      A.used.textContent += ` — ${A.rowErrors.all}`;
+    }
+
+    // the language listened for
+    const names = Object.fromEntries(a.langs || []);
+    const studied = (a.lang?.studied || []).filter((l) => l.code);
+    const slukaCode = (studied.find((l) => l.id === a.lang?.sluka) || {}).code || '';
+    const key = JSON.stringify([slukaCode, studied.map((l) => l.code), (a.langs || []).length]);
+    if (A.langKey !== key) {
+      A.langKey = key;
+      const mine = [...new Set(studied.map((l) => l.code))];
+      A.lang.replaceChildren(
+        el('option', { value: 'sluka', text: `Sluka’s language${slukaCode && names[slukaCode] ? ` (${names[slukaCode]})` : ''}` }),
+        ...mine.map((code) => el('option', { value: code, text: names[code] || code })),
+        el('option', { value: 'auto', text: 'Found from what is said' }),
+        el('optgroup', { label: 'Other languages' },
+          ...(a.langs || []).filter(([code]) => !mine.includes(code)).map(([code, name]) => el('option', { value: code, text: name }))));
+    }
+    const chosenLang = s.settings?.audio_lang || 'sluka';
+    if (root.activeElement !== A.lang && A.lang.value !== chosenLang) A.lang.value = chosenLang;
+
+    // the licences
+    const legalKey = items.filter((i) => i.offered).map((i) => i.id).join(',');
+    if (A.licences.dataset.key !== legalKey) {
+      A.licences.dataset.key = legalKey;
+      A.licences.replaceChildren(...items.filter((i) => i.offered && i.id !== 'engine-cpu').map((i) => el('li', {},
+        el('b', { text: i.kind === 'engine' ? 'whisper.cpp' : i.model || i.name }), ` — ${i.by}. Licence: ${i.licence}. From ${i.page}`)));
+    }
   }
 
   function renderThreads(s) {

@@ -4,6 +4,9 @@
  *
  *   ?engine=broken   Sluka's engine with a file missing (an antivirus took it); "Look again" puts it back
  *   ?ocr=old         Sluka's own OCR cannot start here (an old C++ runtime): "auto" takes Windows' OCR
+ *   ?audio=ja|en     audio subtitles: Japanese among Sluka's languages (the Japanese model offered), or not
+ *   ?audio=nowin     audio subtitles where they cannot be (not Windows)
+ *   ?card=nvidia     an NVIDIA graphics card here
  */
 (() => {
   const query = new URLSearchParams(location.search);
@@ -20,6 +23,9 @@
     source: 'https://github.com/HIllya51/LunaTranslator/tree/v12.1.3.12', missing: [], error: '', kinds: [32, 64], running: false,
   };
   const broken = query.get('engine') === 'broken';
+  const audioLang = query.get('audio') || 'ja';
+  const nvidia = query.get('card') === 'nvidia';
+  const LANGS = [['ja', 'Japanese'], ['en', 'English'], ['zh', 'Chinese'], ['fr', 'French'], ['de', 'German'], ['ko', 'Korean'], ['es', 'Spanish']];
   const S = {
     version: 1,
     mode: query.get('mode') || 'game',
@@ -31,6 +37,7 @@
       vision_engine: 'lens', vision_auto: true, vision_furigana: true, vision_capture: 'screen',
       vision_key_read: 'Alt+S', vision_key_auto: '', vision_key_clear: 'Alt+V', vision_key_pause: 'Alt+P', vision_key_freeze: 'Alt+F',
       lens_ok: false,
+      audio_model: 'general', audio_engine: 'auto', audio_lang: 'sluka',
     },
     engine: broken
       ? { ...ENGINE, missing: ['LunaHook32.dll'], error: 'Some of the engine’s files are missing from C:\\Sluka\\engine: LunaHook32.dll. An antivirus (Windows Security) may have taken them away.' }
@@ -57,7 +64,88 @@
       keys: { read: { key: 'Alt+S', error: '', held: true, note: '' }, auto: { key: '', error: '', held: false, note: '' },
         clear: { key: 'Alt+V', error: '', held: true, note: '' }, pause: { key: 'Alt+P', error: '', held: true, note: '' },
         freeze: { key: 'Alt+F', error: '', held: true, note: '' } }, listening: false, frozen: '' },
+    audio: {
+      here: query.get('audio') !== 'nowin', cards: nvidia ? ['NVIDIA GeForce GTX 1660'] : ['Intel(R) UHD Graphics 630'], nvidia,
+      items: [], engine: { id: '', why: '' }, model: { id: '', why: '' },
+      lang: { code: audioLang, name: audioLang === 'ja' ? 'Japanese' : 'English', why: '', sluka: audioLang,
+        studied: audioLang === 'ja' ? [{ id: 'ja', code: 'ja' }, { id: 'en', code: 'en' }] : [{ id: 'en', code: 'en' }, { id: 'fr', code: 'fr' }] },
+      japanese: audioLang === 'ja', ready: false, target: null, listening: false, picking: 0, status: { state: '', text: '' },
+      error: '', note: '', last: { text: '', at: 0, ms: 0, seconds: 0, heard: '' }, heard: 0, dropped: 0, busy: '',
+      folder: 'C:\\Users\\you\\Sluka Desktop\\data\\speech', used: 0, free: 120e9, vad: null, langs: LANGS,
+    },
   };
+  // ---- audio subtitles (speech.py's state)
+  const MB = 1e6;
+  const BY_OPENAI = 'OpenAI (Whisper); made into whisper.cpp’s format by Georgi Gerganov';
+  const AUDIO_ITEMS = [
+    { id: 'engine-cpu', kind: 'engine', name: 'Speech engine for any PC', model: '', size: 3.8 * MB, gpu: false,
+      note: 'whisper.cpp 1.8.2, run on the processor: works on every PC.', licence: 'MIT', by: 'Georgi Gerganov and the whisper.cpp contributors (ggml-org)',
+      page: 'https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.2' },
+    { id: 'engine-nvidia', kind: 'engine', name: 'Speech engine for NVIDIA graphics cards', model: '', size: 457.3 * MB, gpu: true,
+      note: 'whisper.cpp 1.8.2, run on an NVIDIA card (CUDA 12.4): many times quicker.  It is large because NVIDIA’s CUDA libraries come in it.',
+      licence: 'MIT; NVIDIA’s CUDA libraries in it under NVIDIA’s CUDA licence (EULA)', by: 'Georgi Gerganov and the whisper.cpp contributors (ggml-org)',
+      page: 'https://github.com/ggml-org/whisper.cpp/releases/tag/v1.8.2' },
+    { id: 'vad', kind: 'helper', name: 'Speech detector', model: '', size: 0.885 * MB,
+      note: 'Silero VAD 5.1.2: tells the engine what is speech and what is music or noise.  Downloaded with an engine.', licence: 'MIT',
+      by: 'the Silero team (silero-vad); made into whisper.cpp’s format by ggml-org', page: 'https://huggingface.co/ggml-org/whisper-vad' },
+    { id: 'general', kind: 'model', name: 'General', model: 'Whisper large-v3-turbo (q5_0)', size: 574 * MB, default: true,
+      note: 'Every language Sluka has, and the most accurate.  With an NVIDIA card it keeps up with any game; on the processor alone it may fall seconds behind.',
+      licence: 'MIT', by: BY_OPENAI, page: 'https://huggingface.co/ggerganov/whisper.cpp' },
+    { id: 'kotoba', kind: 'model', name: 'Japanese', model: 'Kotoba-Whisper v2.0 (q5_0)', size: 538 * MB, only: 'ja',
+      note: 'Japanese only: Whisper large-v3 made smaller on Japanese speech; on Japanese about as accurate as the full large-v3, and quicker.',
+      licence: 'Apache-2.0', by: 'Kotoba Technologies and Asahi Ushio', page: 'https://huggingface.co/kotoba-tech/kotoba-whisper-v2.0-ggml' },
+    { id: 'small', kind: 'model', name: 'Small', model: 'Whisper small (q5_1)', size: 190 * MB,
+      note: 'For a PC without an NVIDIA card: most languages, less accurately than the general model.', licence: 'MIT', by: BY_OPENAI,
+      page: 'https://huggingface.co/ggerganov/whisper.cpp' },
+    { id: 'base', kind: 'model', name: 'Base', model: 'Whisper base (q5_1)', size: 59.7 * MB,
+      note: 'For an older PC: quick, but it mishears more.', licence: 'MIT', by: BY_OPENAI, page: 'https://huggingface.co/ggerganov/whisper.cpp' },
+    { id: 'tiny', kind: 'model', name: 'Tiny', model: 'Whisper tiny (q5_1)', size: 32.2 * MB,
+      note: 'For the weakest PCs: the quickest, and it mishears the most; best with clear speech.', licence: 'MIT', by: BY_OPENAI,
+      page: 'https://huggingface.co/ggerganov/whisper.cpp' },
+  ];
+  const AU = { installed: new Set(), jobs: {}, timers: {} };
+  function audioState() {
+    const a = S.audio;
+    const has = (id) => AU.installed.has(id);
+    const engine = ['engine-nvidia', 'engine-cpu'].find((id) => has(id) && (id === 'engine-cpu' || nvidia || !has('engine-cpu'))) || '';
+    const chosen = S.settings.audio_model;
+    const model = has(chosen) ? chosen : ['general', 'kotoba', 'small', 'base', 'tiny'].find(has) || '';
+    a.items = AUDIO_ITEMS.map((i) => ({
+      ...i, source: `${i.page}/resolve/main/x.bin`, only: i.only || '', default: !!i.default, gpu: !!i.gpu,
+      offered: !i.only || audioLang === 'ja' || has(i.id) || !!AU.jobs[i.id], installed: has(i.id), job: AU.jobs[i.id] || null,
+      chosen: i.id === chosen, used: i.id === engine || i.id === model || (i.id === 'vad' && has('vad')),
+    }));
+    a.engine = { id: engine, why: '' };
+    a.model = { id: model, why: model && model !== chosen ? `the ${AUDIO_ITEMS.find((i) => i.id === chosen).name} model is not downloaded` : '' };
+    a.ready = !!(engine && model);
+    a.used = AUDIO_ITEMS.filter((i) => has(i.id)).reduce((n, i) => n + i.size, 0)
+      + Object.values(AU.jobs).reduce((n, j) => n + (j.got || 0), 0);
+  }
+  function audioTick(id) {
+    const item = AUDIO_ITEMS.find((i) => i.id === id);
+    const job = AU.jobs[id];
+    if (!job || job.state !== 'downloading') return;
+    job.got = Math.min(item.size, job.got + item.size / 8);
+    job.rate = 12.5 * MB;
+    if (job.got >= item.size) {
+      clearInterval(AU.timers[id]);
+      job.state = 'checking';
+      setTimeout(() => {
+        delete AU.jobs[id];
+        AU.installed.add(id);
+        if (item.kind === 'model' && !AU.installed.has(S.settings.audio_model)) S.settings.audio_model = id;
+        audioState();
+        bump();
+      }, 150);
+    }
+    audioState();
+    bump();
+  }
+  function audioDownload(id) {
+    AU.jobs[id] = { state: 'downloading', got: (AU.jobs[id] && AU.jobs[id].got) || 0, total: AUDIO_ITEMS.find((i) => i.id === id).size, rate: 0, error: '' };
+    clearInterval(AU.timers[id]);
+    AU.timers[id] = setInterval(() => audioTick(id), globalThis.__audioStep || 120);
+  }
   // As hotkeys.py writes a key (a few of them).
   function keyName(vk) {
     if (vk >= 65 && vk <= 90) return String.fromCharCode(vk);
@@ -97,6 +185,8 @@
   }
   globalThis.__S = S;
   globalThis.__bump = bump;
+  audioState();
+  globalThis.__audio = { AU, audioState };
   const PROCESSES = [
     { pid: 4242, title: '桜の詩', exe: 'sakura.exe', path: 'C:\\Games\\Sakura\\sakura.exe', bits: 32, known: true, current: false },
     { pid: 77, title: 'Admin game', exe: 'admingame.exe', path: 'C:\\Games\\Admin\\admingame.exe', bits: 64, known: false, current: false },
@@ -256,6 +346,7 @@
           return { ok: true };
         case 'games/settings':
           Object.assign(S.settings, body.settings || {});
+          audioState();
           bump();
           return { ok: true, settings: S.settings };
         case 'games/pick':
@@ -266,6 +357,66 @@
           S.picking = 0;
           bump();
           return { ok: true };
+        case 'games/audio-download': {
+          const item = AUDIO_ITEMS.find((i) => i.id === body.id);
+          if (item.only === 'ja' && audioLang !== 'ja') return { ok: false, error: 'The Japanese model is offered when Japanese is one of your languages in Sluka.' };
+          if (globalThis.__audioFail) {
+            AU.jobs[body.id] = { state: 'failed', got: 0, total: item.size, rate: 0, error: globalThis.__audioFail };
+          } else {
+            audioDownload(body.id);
+            if (item.kind === 'engine' && !AU.installed.has('vad')) audioDownload('vad');
+          }
+          audioState();
+          bump();
+          return { ok: true, queued: true };
+        }
+        case 'games/audio-stop-download':
+          clearInterval(AU.timers[body.id]);
+          if (AU.jobs[body.id]) Object.assign(AU.jobs[body.id], { state: 'stopped', rate: 0 });
+          audioState();
+          bump();
+          return { ok: true };
+        case 'games/audio-remove':
+          clearInterval(AU.timers[body.id]);
+          delete AU.jobs[body.id];
+          AU.installed.delete(body.id);
+          audioState();
+          bump();
+          return { ok: true };
+        case 'games/audio-remove-all':
+          for (const t of Object.values(AU.timers)) clearInterval(t);
+          AU.jobs = {};
+          AU.installed.clear();
+          Object.assign(S.audio, { listening: false, status: { state: 'stopped', text: 'Stopped: everything audio subtitles had downloaded was removed.' } });
+          audioState();
+          bump();
+          return { ok: true };
+        case 'games/audio-listen': {
+          const p = PROCESSES.find((x) => x.pid === body.pid);
+          Object.assign(S.audio, { listening: true, target: { pid: p.pid, pids: [p.pid], exe: p.exe, title: p.title },
+            status: { state: 'starting', text: '' } });
+          bump();
+          setTimeout(() => {
+            S.audio.status = { state: 'listening', text: '' };
+            S.audio.vad = true;
+            bump();
+          }, 300);
+          setTimeout(() => {
+            S.audio.last = { text: '今日はいい天気ですね', at: Date.now() / 1000, ms: 820, seconds: 1.6, heard: '' };
+            S.audio.heard = 1;
+            S.last = { text: '今日はいい天気ですね', at: Date.now() / 1000, from: 'audio' };
+            bump();
+          }, 700);
+          return { ok: true };
+        }
+        case 'games/audio-stop':
+          Object.assign(S.audio, { listening: false, status: { state: 'stopped', text: '' } });
+          bump();
+          return { ok: true };
+        case 'games/audio-pick':
+          S.audio.picking = 10;
+          bump();
+          return { ok: true, picking: true };
         default:
           return { ok: true };
       }

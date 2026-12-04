@@ -50,6 +50,10 @@ var Managed = []string{"app", "engine", "mpv", "anki", "README.txt", "Sluka.cmd"
 // extension, config.ini.
 var Kept = []string{"data", "extension", "config.ini"}
 
+// What the app downloaded into its data folder that is none of yours: audio subtitles' speech engines and models
+// (0.17.0), which an uninstall takes away even where your data is kept (an update keeps them, with the data).
+var Downloaded = []string{filepath.Join("data", "speech"), filepath.Join("data", "speech-leftovers.json")}
+
 var versionRe = regexp.MustCompile(`__version__\s*=\s*"([^"]+)"`)
 
 // ------------------------------------------------------------------------------------------------ versions
@@ -462,6 +466,8 @@ func RemoveInstall(root string, keep bool) []string {
 	names := append(append([]string{}, Managed...), "extension", Staging, OldDir, SetupExe, SetupExe+".old")
 	if !keep {
 		names = append(names, "data", "config.ini")
+	} else {
+		names = append(names, Downloaded...)
 	}
 	var left []string
 	for _, name := range names {

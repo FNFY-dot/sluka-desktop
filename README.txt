@@ -1,4 +1,4 @@
-Sluka Desktop 0.16.5 for Windows
+Sluka Desktop 0.17.0 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -7,6 +7,31 @@ subtitles and word cards inside mpv, its words in Anki's review screen,
 and its subtitle box floating over any other program -- with the text of
 the game you are playing in it.
 It is the app made for Tails, with Windows' ways in place of Linux's.
+
+New in 0.17.0:
+
+- Audio subtitles: a tab of its own in the game text menu, Audio, beside
+  Clipboard.  Sluka listens to the game's own sound -- that program's
+  alone, as its Anki cards take it -- and writes down what its characters
+  say, as lines for the floating subtitles: for games whose lines are
+  spoken but not written, or written too quickly to read.  Offline, on
+  this computer: nothing of the sound is written to disk or sent anywhere.
+  Each line's Anki card takes its very sound.
+- Nothing for it comes with Sluka Desktop, and nothing is downloaded until
+  you ask, in the tab: a speech engine (whisper.cpp, MIT: 4 MB for any PC,
+  or 460 MB for NVIDIA graphics cards) and a model -- General (OpenAI's
+  Whisper large-v3-turbo, 574 MB, every language Sluka has: the default),
+  Small (190 MB), Base (60 MB) or Tiny (32 MB) for weaker PCs, and, where
+  Japanese is one of your languages in Sluka, Japanese (Kotoba-Whisper
+  v2.0, 538 MB, Apache 2.0).  Each comes from its publisher's own page
+  (GitHub, Hugging Face); is checked against the checksum its publisher
+  gives before it is used; goes on from where it stopped when the
+  connection breaks (or you stop it, or close the app); and is taken away
+  by Remove, all of it by Remove everything -- and by uninstalling Sluka
+  Desktop, even with your data kept.  What each needs is said in the tab
+  before anything is downloaded, and in section 7.
+- Windows only (10, version 2004, or later), as the game's sound is.
+- Everything else is as in 0.16.5 (the add-on only says 0.17.0).
 
 New in 0.16.5:
 
@@ -568,7 +593,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.16.5.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.17.0.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -622,9 +647,9 @@ text from, say -- nothing is changed, and Setup says to close it and try
 again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
-Coming from 0.16.4, 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0, 0.13.0,
-0.12.5, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0 or 0.11.0: the new Setup offers "Update
-Sluka Desktop to 0.16.5" on its page after the licence agreement.  From
+Coming from 0.16.5, 0.16.4, 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0,
+0.13.0, 0.12.5, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0 or 0.11.0: the new Setup offers "Update
+Sluka Desktop to 0.17.0" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -1046,8 +1071,8 @@ floating subtitles" in the window menu.
 
 The game text menu -- the second of the round buttons at the bottom left
 of Sluka's window -- says where the lines in the floating subtitles come
-from, or lays a game's words over the game itself (Sluka Vision).  Its five
-tabs: Game, Screen, Clipboard, Sluka Vision, Off.
+from, or lays a game's words over the game itself (Sluka Vision).  Its six
+tabs: Game, Screen, Clipboard, Audio, Sluka Vision, Off.
 
 Game.  Sluka reads the game's text itself, with its own engine: LunaHook,
 the text hooker inside LunaTranslator, by HIllya51 (open source, GPL-3.0),
@@ -1283,6 +1308,95 @@ with the app or when another tab is; if it stops, it is started again.
 Its notes: data\logs\ocrd.log ("What the screen reader says", in the
 menu).
 
+Audio.  What the game's characters say, heard in the game's own sound and
+written down as lines for the floating subtitles -- for a game whose
+lines are spoken but not written, or written too quickly to read.  It
+runs offline, on this computer, with whisper.cpp (by Georgi Gerganov and
+its contributors, MIT) and one of the speech models it reads: nothing of
+the game's sound is written to disk or sent anywhere.
+
+What it needs (the tab says it too, before anything is downloaded):
+
+- Windows 10 (version 2004) or later, 64-bit: Windows hands Sluka the
+  sound of the game alone ("process loopback"), not your music or a call.
+- With an NVIDIA graphics card -- GeForce GTX 10-series or newer (a GTX
+  1660 with 6 GB is plenty) and a driver from 2023 or later -- the NVIDIA
+  engine and the General model keep up with any game: a line shows about
+  1 to 3 seconds after it is said.  They take about 1.5 GB of the card's
+  memory, which the game needs too: where a game fills it (a large 3D
+  game on a 6 GB card), choose Small, or the processor engine.
+- Without one, the processor engine: a recent processor with 4 cores or
+  more and 8 GB of memory runs Small well; the General model may fall
+  seconds behind there (lines it cannot keep up with are skipped, and the
+  tab says so).  On an older or weaker PC, Base or Tiny.
+- Disk space: 4 MB for the processor engine or 460 MB for the NVIDIA one
+  (NVIDIA's CUDA libraries come in it), and 32 to 574 MB for each model.
+
+1. In the Audio tab, download a speech engine -- the one for this PC is
+   marked -- and a model; the speech detector (Silero VAD, 0.9 MB, MIT)
+   comes with the engine.  A download shows how far it is; Stop keeps
+   what came, and Resume goes on from there, as a download whose
+   connection broke does by itself, in this start of the app or the next.
+2. Choose the game from the list and Listen (or "Or click on the game's
+   window").  The engine starts with the model, in a few seconds; then
+   each line said goes to the floating subtitles a moment after.
+3. Stop, another tab, or the game closing ends it: the engine ends, and
+   the game's sound is let go of.
+
+The models:
+
+    General    Whisper large-v3-turbo (q5_0), 574 MB: every language
+               Sluka has, and the most accurate.  The default.
+    Japanese   Kotoba-Whisper v2.0 (q5_0), 538 MB: Japanese only; about
+               as accurate there as the full Whisper large-v3, and
+               quicker.  Offered only where Japanese is one of your
+               languages in Sluka (Settings, Languages I'm learning).
+    Small      Whisper small (q5_1), 190 MB: for a PC without an NVIDIA
+               card.
+    Base       Whisper base (q5_1), 60 MB: for an older PC.
+    Tiny       Whisper tiny (q5_1), 32 MB: for the weakest; it mishears
+               the most.
+
+"Use" chooses one of those downloaded (the first downloaded is chosen by
+itself).  The language listened for is Sluka's own -- the one you are
+reading in Sluka -- or another, or "Found from what is said" (Audio
+settings); the Japanese model listens for Japanese alone, and for another
+language another model downloaded is used, as the tab says.  The engine:
+Automatic takes the NVIDIA one where there is an NVIDIA card, and the
+processor one, if it is downloaded, where the NVIDIA one cannot start (an
+old driver, say).
+
+What is heard: Sluka cuts the game's sound where it goes quiet -- each
+stretch of speech, over music too where the voice is louder than the
+music under it -- and the speech detector leaves out what is music or
+noise.  Over music or silence, Whisper sometimes writes what video
+subtitles end with ("Thank you for watching", "ご視聴ありがとうございました",
+"Sous-titres réalisés par la communauté d'Amara.org" ...): those lines
+are left out (the tab shows them as "Not taken as speech").  Speech over
+loud music, shouting, or several voices at once is heard less well, and
+every model mishears at times: where a line looks wrong, trust your ears.
+
+Each line goes onto its Anki card with its very sound (the time it was
+said is kept with it) and the picture of the game's window, as a hooked
+game's lines do (section 5).
+
+Where it all is: data\speech\ -- engines\ (the engines' programs),
+models\ (the models and the speech detector), parts\ (a download not yet
+finished), installed.json (what was installed, with its checksum).  The
+engine is a program apart (whisper-server.exe), reached by Sluka at
+127.0.0.1 only, started while the tab listens and ended with it.
+
+Licences: none of these comes with Sluka Desktop.  Each is downloaded,
+when you ask, from its publisher, under its own licence: whisper.cpp,
+MIT (its NVIDIA engine has NVIDIA's CUDA libraries in it, as whisper.cpp
+releases it, under NVIDIA's CUDA licence, which lets them go with the
+programs that use them); OpenAI's Whisper models, MIT; Kotoba-Whisper,
+Apache 2.0 (it was trained on ReazonSpeech, Japanese broadcast speech,
+whose own terms keep that data to information analysis under Japan's
+copyright law, article 30-4; Kotoba Technologies publish the model itself
+under Apache 2.0); Silero VAD, MIT.  The tab shows each one's maker,
+licence and page.
+
 Sluka Vision.  The words of a game's whole window, read off the screen and
 laid over the game where they sit, as YomiNinja lays them: for a game whose
 text is all over its window -- Persona's slanted replies, the names on its
@@ -1500,6 +1614,9 @@ Everything is in the app folder, under data\ :
                           text thread, hook codes and "hook by itself"
     data\screentext.json  for each game, the box read on the screen
     data\mpv-fonts.json   which fonts were copied for mpv (section 4)
+    data\speech\         audio subtitles' engine and models, where you
+                          downloaded them (section 7): not yours, so
+                          uninstalling takes them away with the app
 
 Sluka's engine for game text, and the screen's readers (engine\ocr), are in
 the engine folder, beside app: they are part of the app, not of your data.
@@ -1777,6 +1894,33 @@ Tested on Linux, with the same code that runs on Windows:
   out of its file by the extension's own reader, padded as a subtitle's.
   The bar's and Sluka Vision's Anki key, by a click and by its key; mpv's,
   drawn, pressed, with the file, its sound track and the frame.
+- (New in 0.17.0) Audio subtitles (test_speech.py, test_audio_page.py):
+  the downloads against sites standing in for GitHub and Hugging Face --
+  each file checked against the SHA-256 its publisher gives (pinned, or
+  asked of Hugging Face's and GitHub's own listings), a file that is not
+  the one expected deleted and never used, a download that broke off
+  (twice) or was stopped going on from where it was (in the same start of
+  the app and the next), a site that sends the whole file again, one that
+  refuses, a full disk, Sluka set to work offline; an engine's archive
+  unpacked without its folder, and one with a file outside it, none of
+  its server, or damaged, refused; Remove, Discard, a removal while it
+  downloads, Remove everything (and nothing else of the data folder),
+  what Windows held on to taken away at the next start; Setup's uninstall
+  taking data\speech away with your data kept (Go's test).  The game's
+  sound cut where it goes quiet, over music too, a click and music alone
+  left out, speech with no pause cut at its quietest; made 16 kHz; what
+  Whisper writes over music left out.  End to end, against a stand-in for
+  whisper.cpp's server (run as the real one is, with its arguments, and
+  answering in its JSON): a game's sound played into the app, each line
+  cut, sent as a 16 kHz WAV with its language, shown on the floating
+  subtitles and kept for its Anki card with its game and time; a
+  video-credits line left out; the NVIDIA engine that cannot start giving
+  way to the processor one; an engine with no speech detector; a model
+  that cannot be read; the game chosen by clicking its window, the game
+  closing, another tab; settings changed while listening; lines too late
+  skipped and said once.  The tab in a real Chromium: what it needs, the
+  Japanese model offered to a learner of Japanese alone, progress, Stop
+  and Resume, Remove and Remove everything at a second click.
 - (New in 0.16.5) The hook clean-up's new cases, and lines as written
   that must not be touched by them.
 - (New in 0.16.5) Sluka mode: switched by View and Menu together (and
@@ -1887,6 +2031,15 @@ Tested on Linux, with the same code that runs on Windows:
 
 Not run anywhere, because it needs Windows itself:
 
+- (New in 0.17.0) whisper.cpp itself, the real downloads, real speech:
+  nothing here can reach GitHub or Hugging Face, run a Windows program,
+  or play a game's sound.  The addresses, sizes and checksums are the
+  publishers' own, read off their pages, and whisper.cpp's server is
+  started and asked as its own documentation says.  How well a model
+  hears a given game, and how quickly on a given PC, can only be tried
+  there: where a line never comes, "What Sluka says" in the tab, and
+  data\logs\sluka-desktop.log, say where it stops.
+
 - Windows' web view itself: finding it, starting it, its windows.  The
   doctor tries exactly this, step by step, and says where it stops.
 - Sluka.cmd, and the app carrying on without its console (pythonw).
@@ -1984,7 +2137,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.16.5.exe --headless find
+      .\Sluka-Desktop-Setup-0.17.0.exe --headless find
 - (New in 0.12.0) Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -2199,7 +2352,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.16.5.exe --headless find
+      .\Sluka-Desktop-Setup-0.17.0.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2297,8 +2450,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.16.5.exe --headless license
+    .\Sluka-Desktop-Setup-0.17.0.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.16.5.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.17.0.exe --headless install --accept-license

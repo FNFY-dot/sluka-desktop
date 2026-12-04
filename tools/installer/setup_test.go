@@ -681,6 +681,10 @@ func TestUninstall(t *testing.T) {
 	f.Register(cur, 1)
 	os.WriteFile(filepath.Join(cur.Root, SetupExe), []byte("setup"), 0o644)
 	os.MkdirAll(f.LocalFolder(), 0o755)
+	// Audio subtitles' downloads (0.17.0): not yours, so taken away even where your data is kept.
+	os.MkdirAll(filepath.Join(cur.Root, "data", "speech", "models"), 0o755)
+	os.WriteFile(filepath.Join(cur.Root, "data", "speech", "models", "ggml-base-q5_1.bin"), []byte("model"), 0o644)
+	os.WriteFile(filepath.Join(cur.Root, "data", "speech-leftovers.json"), []byte("{}"), 0o644)
 	res, err := s.Uninstall(cur, true, &quietReporter{})
 	if err != nil {
 		t.Fatal(err)
@@ -690,6 +694,12 @@ func TestUninstall(t *testing.T) {
 		if name != "config.ini" && !strings.HasPrefix(name, "data/") {
 			t.Errorf("%s left", name)
 		}
+		if strings.HasPrefix(name, "data/speech") {
+			t.Errorf("%s left (audio subtitles' downloads)", name)
+		}
+	}
+	if isDir(filepath.Join(cur.Root, "data", "speech")) {
+		t.Error("the speech folder left")
 	}
 	if got["config.ini"] == "" || got["data/storage.sqlite"] != "your words" {
 		t.Errorf("%v", got)

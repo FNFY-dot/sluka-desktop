@@ -297,8 +297,8 @@ def test_the_screen_tab(browser, site):
     page.locator(f"{root} .b.game").click()
     panel = page.locator(f"{root} .panel")
     panel.wait_for(state="visible")
-    # Five tabs, the screen's next to the game's, all in the menu's width.
-    assert panel.locator(".tabs button").all_inner_texts() == ["Game", "Screen", "Clipboard", "Sluka Vision", "Off"]
+    # Six tabs, the screen's next to the game's, audio subtitles' after the clipboard's, all in the menu's width.
+    assert panel.locator(".tabs button").all_inner_texts() == ["Game", "Screen", "Clipboard", "Audio", "Sluka Vision", "Off"]
     assert page.evaluate(f"() => {{ const t = document.querySelector('{root}').shadowRoot.querySelector('.tabs'); return t.scrollWidth <= t.clientWidth; }}")
     panel.locator(".tabs [data-mode='screen']").click()
     page.wait_for_function("() => globalThis.__calls.some(([n, b]) => n === 'games/mode' && b.mode === 'screen')")

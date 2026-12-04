@@ -5,13 +5,13 @@
 A game is being played while
 
   * the game text menu's Game or Screen tab, or Sluka Vision, is reading it -- the Game tab hooked into it, the Screen
-    tab reading its box, Sluka Vision's words laid over its window;
+    tab reading its box, Sluka Vision's words laid over its window -- or the Audio tab is listening to it;
   * its window is the one in front (the floating subtitles and Sluka Vision's words never take the front from it:
     the game is still in front while they are clicked); and
   * you did something in the last five minutes: a key, the mouse, a game controller -- or the game gave new text.
 
 Each minute, the time played is told to Sluka's engine (web/mpv-engine.js) as a message of the player its text goes to:
-the floating subtitles' for the Game and Screen tabs, Sluka Vision's for its own.  The engine counts it only while the
+the floating subtitles' for the Game, Screen and Audio tabs, Sluka Vision's for its own.  The engine counts it only while the
 game's text is in a language you learn, and half of it, since a game's sound is part voices and part music.  Where the
 text is shown nowhere (the floating subtitles off), the game is not counted: Sluka is not reading it with you.
 
@@ -41,7 +41,7 @@ IDLE_SECONDS = 300.0
 #: A gap between two looks longer than this is the computer asleep, or the app held up: not played.
 GAP_SECONDS = CHECK_SECONDS * 3
 #: The modes that read a game (gametext.MODES).
-GAME_MODES = ("game", "screen", "vision")
+GAME_MODES = ("game", "screen", "vision", "audio")
 
 
 class _LastInput(ctypes.Structure):
@@ -204,6 +204,10 @@ class PlayClock:
             return False
         if not in_front:
             return False
+        if mode == "audio":
+            audio = getattr(g, "audio", None)
+            pid = audio.listened_pid() if audio is not None else 0
+            return bool(pid) and in_front == pid
         if mode == "game":
             with g._lock:
                 game = g.game

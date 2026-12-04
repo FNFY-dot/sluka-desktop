@@ -44,12 +44,12 @@ import threading
 import time
 from pathlib import Path
 
-from . import ankicards, hotkeys, lensask, ocrtext, playclock, popups, textfilter, texthook, vision, winproc
+from . import ankicards, hotkeys, lensask, ocrtext, playclock, popups, speech, textfilter, texthook, vision, winproc
 from .host import Request, error_response, json_response
 
 log = logging.getLogger("sluka.games")
 
-MODES = ("off", "game", "clipboard", "screen", "vision")
+MODES = ("off", "game", "clipboard", "screen", "vision", "audio")
 DEFAULTS = {
     "mode": "game",
     "flush_ms": 500,        # LunaHook's wait for the rest of a line: a thread's text is one line once this long is quiet
@@ -92,10 +92,17 @@ DEFAULTS = {
     "vision_key_freeze": "Alt+F", # only its picture kept, the game going on behind it: on or off
     # Google Lens (lensask.py): asked about once, before Sluka first sends it a picture -- True once it has had its yes
     "lens_ok": False,
+    # Audio subtitles (speech.py): the game's characters heard
+    "audio_model": "general",   # the model listened with: speech.MODELS
+    "audio_engine": "auto",     # the speech engine: speech.ENGINE_CHOICES ("auto": the NVIDIA one with an NVIDIA card)
+    "audio_lang": "sluka",      # the language listened for: Sluka's own, "auto" (found from what is said), or a code
 }
 #: The screen's settings that are one of a few.
 OCR_CHOICES = {"ocr_engine": ocrtext.READERS, "ocr_mode": ocrtext.MODES, "ocr_vertical": ocrtext.DIRECTIONS,
                "ocr_capture": ocrtext.CAPTURES, "vision_engine": vision.READERS, "vision_capture": vision.CAPTURES}
+#: Audio subtitles' settings that are one of a few.
+AUDIO_CHOICES = {"audio_model": speech.MODELS, "audio_engine": speech.ENGINE_CHOICES,
+                 "audio_lang": ("sluka", "auto", *speech.WHISPER_LANGS)}
 LANG_TAG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$")
 FLUSH_CHOICES = (50, 100, 200, 300, 500, 800, 1200, 2000)
 #: The code pages the menu offers, as LunaTranslator offers them (0: as each hook finds it).
@@ -200,7 +207,7 @@ class TextThread:
 
 class GameText:
     def __init__(self, config, host, procs=None, clipboard_factory=None, engine_factory=None, ocr_factory=None,
-                 lens_ask=None, popup=None, cards=None):
+                 lens_ask=None, popup=None, cards=None, audio=None):
         self.config = config
         #: A message that is not to wait for the menu to be opened (popups.show: Windows' own message box).
         self.popup = popup or popups.show
@@ -258,6 +265,8 @@ class GameText:
         self.vision = vision.VisionText(self, ocr_factory)
         #: The lines shown and read, with their times, and the game's sound and picture, for their Anki cards.
         self.cards = cards if cards is not None else ankicards.Cards(self)
+        #: Audio subtitles: what a game's characters say, heard (the Audio tab).
+        self.audio = speech.SpeechText(self, **(audio or {}))
         #: How long a game is played, half of it listening on Sluka's Home page (told to the engine a minute at a time).
         try:
             self.play: playclock.PlayClock | None = playclock.PlayClock(self)
@@ -307,6 +316,9 @@ class GameText:
                     out[key] = max(300, min(10000, number))
                 else:
                     out[key] = max(50, min(20000, number))
+            elif key in AUDIO_CHOICES:
+                if isinstance(value, str) and value in AUDIO_CHOICES[key]:
+                    out[key] = value
             elif key in OCR_CHOICES:
                 if value == "snipping" and key in ("ocr_engine", "vision_engine"):
                     # (the Snipping Tool's OCR, chosen before Sluka Desktop 0.12.4 left it out: an offline reader
@@ -379,6 +391,10 @@ class GameText:
             self.vision.close()
         except Exception:
             log.exception("Sluka Vision could not be stopped")
+        try:
+            self.audio.close()
+        except Exception:
+            log.exception("audio subtitles could not be stopped")
         try:
             self.cards.close()
         except Exception:
@@ -1008,9 +1024,10 @@ class GameText:
         text = "\n".join(t for _h, t in gathered if t)
         self._deliver("game", text, at=first)
 
-    def _deliver(self, source: str, text: str, force: bool = False, at: float | None = None) -> None:
+    def _deliver(self, source: str, text: str, force: bool = False, at: float | None = None, game: dict | None = None) -> None:
         """A line to show: to the bar, and to the clipboard where asked.  ``at``: when it came (ankicards.py's clock),
-        where that was before now (the pieces of several threads gathered)."""
+        where that was before now (the pieces of several threads gathered, or a line said, heard after it was);
+        ``game``: the game it came from, where it is not the one hooked (the game listened to)."""
         if not text:
             return
         with self._lock:
@@ -1026,7 +1043,7 @@ class GameText:
             except Exception:
                 log.exception("a line could not be shown")
             try:
-                self.cards.line("bar", text, self._card_game() if source == "game" else None, at=at)
+                self.cards.line("bar", text, game if game is not None else self._card_game() if source == "game" else None, at=at)
             except Exception:
                 log.exception("a line could not be kept for its card")
         if copy:
@@ -1085,7 +1102,7 @@ class GameText:
                         bar.set_on(False)
                     except Exception:
                         log.exception("the floating subtitles could not be put away")
-            elif bar is not None and not bar.on and (mode in ("clipboard", "screen") or (before == "vision" and self._bar_was_on)):
+            elif bar is not None and not bar.on and (mode in ("clipboard", "screen", "audio") or (before == "vision" and self._bar_was_on)):
                 try:
                     bar.set_on(True)
                 except Exception:
@@ -1104,6 +1121,8 @@ class GameText:
             self.screen.deactivate()
         if before == "vision" and mode != "vision":
             self.vision.deactivate()
+        if before == "audio" and mode != "audio":
+            self.audio.deactivate()
         if mode == "clipboard" or (mode in ("game", "screen") and self.settings["copy"]):
             self._clipboard()
         if mode == "game":
@@ -1112,6 +1131,8 @@ class GameText:
             self.screen.activate()
         if mode == "vision":
             self.vision.activate()
+        if mode == "audio":
+            self.audio.activate()
 
     def update(self, changes: dict) -> dict:
         cleaned = self._clean_settings(changes)
@@ -1129,6 +1150,7 @@ class GameText:
                 runner.settings(after["flush_ms"], after["codepage"])
             self.screen.settings_changed(before, after)
             self.vision.settings_changed(before, after)
+            self.audio.settings_changed(before, after)
         self._changed()
         return {"ok": True, "settings": after}
 
@@ -1228,6 +1250,10 @@ class GameText:
             self.vision.tick(now)
         except Exception:
             log.exception("game text: Sluka Vision could not be looked at")
+        try:
+            self.audio.tick(now)
+        except Exception:
+            log.exception("game text: audio subtitles could not be looked at")
         play = self.play
         if play is not None:
             try:
@@ -1266,6 +1292,7 @@ class GameText:
         try:
             self.cards.follow("bar", hooked)
             self.cards.follow("vision", read)
+            self.cards.follow("audio", self.audio.listened_pid() if self.settings.get("mode") == "audio" else 0)
         except Exception:
             log.exception("a game's sound could not be followed")
 
@@ -1413,6 +1440,11 @@ class GameText:
                 "screen": self.screen.state(),
                 "vision": self.vision.state(),
             }
+        try:
+            out["audio"] = self.audio.state()
+        except Exception:
+            log.exception("game text: audio subtitles' state could not be had")
+            out["audio"] = None
         out["suggested"] = self.suggested()
         return out
 
@@ -1427,6 +1459,7 @@ class GameText:
                 "engine": bool(self.engine and self.engine.ok),
                 "screen": self.screen.brief(),
                 "vision": self.vision.brief(),
+                "audio": self.audio.brief(),
             }
 
     def status(self) -> dict:
@@ -1441,6 +1474,7 @@ class GameText:
                 "selected": len(self.selected),
                 "screen": self.screen.status(),
                 "vision": self.vision.status(),
+                "audio": self.audio.status_info(),
             }
 
     def _answer(self, now: float) -> None:
@@ -1585,10 +1619,40 @@ class GameText:
             result = self.vision.toggle_freeze(str(args.get("mode") or ""))
         elif name == "vision-keys-listen":
             result = self.vision.listen(bool(args.get("on")))
+        elif name.startswith("audio-"):
+            result = self._audio_call(name[len("audio-"):], args)
+            if result is None:
+                respond(error_response(404, "no such game text call"))
+                return
         else:
             respond(error_response(404, "no such game text call"))
             return
         respond(json_response(result))
+
+    def _audio_call(self, name: str, args: dict) -> dict | None:
+        """The Audio tab's calls (audio-...): None for one there is not."""
+        item = str(args.get("id") or "")
+        if name == "download":
+            return self.audio.download(item)
+        if name == "stop-download":
+            return self.audio.stop_download(item)
+        if name == "remove":
+            return self.audio.remove(item)
+        if name == "remove-all":
+            return self.audio.remove_all()
+        if name == "listen":
+            try:
+                pid = int(args.get("pid"))
+            except (TypeError, ValueError):
+                pid = 0
+            return self.audio.listen(pid)
+        if name == "stop":
+            return self.audio.stop()
+        if name == "pick":
+            return self.audio.pick(float(args.get("seconds") or speech.PICK_SECONDS))
+        if name == "cancel-pick":
+            return self.audio.cancel_pick()
+        return None
 
     def _set_auto(self, on: bool) -> dict:
         with self._lock:
