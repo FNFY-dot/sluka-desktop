@@ -1,4 +1,4 @@
-Sluka Desktop 0.17.0 for Windows
+Sluka Desktop 0.17.1 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -7,6 +7,32 @@ subtitles and word cards inside mpv, its words in Anki's review screen,
 and its subtitle box floating over any other program -- with the text of
 the game you are playing in it.
 It is the app made for Tails, with Windows' ways in place of Linux's.
+
+New in 0.17.1:
+
+- Audio subtitles keep up, on quick PCs and slow ones.  Whisper hears in
+  windows of 30 seconds, so a 3-second line cost as much as 30 seconds of
+  speech; each line is now heard in a window its own length (and a second
+  more): many times quicker.  On a GTX 1660, a line that took 8 seconds
+  takes about 1.  A quick graphics card can keep Whisper's whole window,
+  its most accurate (Audio settings, "Each line is heard").
+- Line timing, in Audio settings: the pause that ends a line (0.45 to
+  1.5 s; 0.9 s now, so that a sentence said with breaths in it stays
+  one line), the longest line (6, 10 or 15 s), and how late a line may
+  still be shown.  A piece said right after a line that did not end a
+  sentence (。！？) is joined to it on the bar ("Join the pieces of a
+  sentence"), its Anki card taking the sound of both.  Pieces waiting
+  for a slow engine are heard together, in one go, instead of skipped.
+- "Test my PC" (the Audio tab): whisper.cpp's own benchmark, run with
+  the engine and model chosen -- how long a line takes here, in its own
+  window and in the whole one, and which keeps up, set at a click.  It
+  also says where whisper.cpp's NVIDIA engine was built for older cards
+  than yours (its official build is for 2014's: newer ones run it, more
+  slowly than they could).
+- The listening card says the card the engine really runs on ("on the
+  NVIDIA card (GeForce GTX 1660)"), or that the NVIDIA engine found
+  none it can use, and why.
+- Everything else is as in 0.17.0 (the add-on only says 0.17.1).
 
 New in 0.17.0:
 
@@ -593,7 +619,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.17.0.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.17.1.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -647,9 +673,9 @@ text from, say -- nothing is changed, and Setup says to close it and try
 again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
-Coming from 0.16.5, 0.16.4, 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0,
+Coming from 0.17.0, 0.16.5, 0.16.4, 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0,
 0.13.0, 0.12.5, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0 or 0.11.0: the new Setup offers "Update
-Sluka Desktop to 0.17.0" on its page after the licence agreement.  From
+Sluka Desktop to 0.17.1" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -1357,6 +1383,17 @@ The models:
     Tiny       Whisper tiny (q5_1), 32 MB: for the weakest; it mishears
                the most.
 
+Line timing (Audio settings): a line ends after a pause of 0.9 seconds
+(0.45 to 1.5: longer keeps a sentence said with breaths in it together,
+shorter shows lines sooner), and is 10 seconds long at most (6 or 15);
+it is heard in a window its own length -- many times quicker than
+Whisper's whole 30 seconds, which a quick graphics card can keep, for
+its accuracy; the pieces of a sentence are joined on the bar; and a line
+more than 20 seconds late (10 or 60) is skipped, the tab saying so.
+"Test my PC" runs whisper.cpp's own benchmark with the engine and model
+chosen (stop listening first), says how long a 3-second line takes here
+in each window, and sets the one that keeps up at a click.
+
 "Use" chooses one of those downloaded (the first downloaded is chosen by
 itself).  The language listened for is Sluka's own -- the one you are
 reading in Sluka -- or another, or "Found from what is said" (Audio
@@ -1894,6 +1931,17 @@ Tested on Linux, with the same code that runs on Windows:
   out of its file by the extension's own reader, padded as a subtitle's.
   The bar's and Sluka Vision's Anki key, by a click and by its key; mpv's,
   drawn, pressed, with the file, its sound track and the frame.
+- (New in 0.17.1) Line timing (test_speech.py, test_audio_page.py): a
+  longer pause keeping a sentence said with breaths in it together, the
+  longest line cut at its quietest; each line sent with a window of its
+  own length (audio_ctx), or none for the whole 30 seconds; the pieces of
+  a sentence joined on the bar (its card from the first piece's time),
+  and not where joining is off; pieces waiting for a slow engine heard
+  together; the settings' choices; "Test my PC" on the timings a GTX 1660
+  gave with whisper.cpp's own NVIDIA build (its older build said), on a
+  quick card's, a slow one's, and a test that does not finish; the card
+  the engine says it uses, or that it found none.  The sound coming again
+  after a silence heard from just before it comes, wherever that is.
 - (New in 0.17.0) Audio subtitles (test_speech.py, test_audio_page.py):
   the downloads against sites standing in for GitHub and Hugging Face --
   each file checked against the SHA-256 its publisher gives (pinned, or
@@ -2137,7 +2185,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.17.0.exe --headless find
+      .\Sluka-Desktop-Setup-0.17.1.exe --headless find
 - (New in 0.12.0) Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -2352,7 +2400,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.17.0.exe --headless find
+      .\Sluka-Desktop-Setup-0.17.1.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2450,8 +2498,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.17.0.exe --headless license
+    .\Sluka-Desktop-Setup-0.17.1.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.17.0.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.17.1.exe --headless install --accept-license

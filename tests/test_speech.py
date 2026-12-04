@@ -174,7 +174,8 @@ def engine_zip(files: dict | None = None) -> bytes:
     import io
 
     files = files if files is not None else {"Release/whisper-server.exe": b"MZ the server", "Release/whisper.dll": b"MZ whisper",
-                                             "Release/ggml.dll": b"MZ ggml", "Release/whisper-cli.exe": b"MZ cli"}
+                                             "Release/ggml.dll": b"MZ ggml", "Release/whisper-cli.exe": b"MZ cli",
+                                             "Release/whisper-bench.exe": b"MZ bench"}
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for name, data in files.items():
@@ -446,7 +447,8 @@ def test_an_engine_is_checked_and_unpacked_its_folder_left_out(tmp_path, hf):
     d.start("engine-cpu")
     assert finished(d, "engine-cpu") is None and d.installed("engine-cpu")
     folder = d.target("engine-cpu")
-    assert sorted(p.name for p in folder.iterdir()) == ["ggml.dll", "whisper-cli.exe", "whisper-server.exe", "whisper.dll"]
+    assert sorted(p.name for p in folder.iterdir()) == ["ggml.dll", "whisper-bench.exe", "whisper-cli.exe", "whisper-server.exe",
+                                                        "whisper.dll"]
     assert d.server_exe("engine-cpu") == folder / "whisper-server.exe"
     assert not d.part("engine-cpu").exists() and not folder.with_name("cpu.new").exists()
     # GitHub's checksum, where it is given, is checked.
@@ -710,6 +712,7 @@ class Player:
 
     def __init__(self, pid, ring):
         self.pid, self.ring, self.error, self.running = pid, ring, "", False
+        self.until = 0.0
         Player.made.append(self)
 
     def start(self):
@@ -718,10 +721,16 @@ class Player:
     def stop(self):
         self.running = False
 
-    def play(self, pcm: bytes) -> float:
-        at = gamesound.now()
+    def play(self, pcm: bytes, live: bool = False) -> float:
+        """``pcm`` played from now on -- or, where what was played before is still playing, after it (a game's sound
+        goes on in time, as Windows hands it over).  ``live``: handed over as it plays, 20 ms at a time, as Windows
+        does (else all at once)."""
+        at = max(gamesound.now(), self.until)
+        self.until = at + len(pcm) / 2 / RATE
         step = int(0.02 * RATE) * 2
         for i in range(0, len(pcm), step):
+            if live:
+                time.sleep(max(0.0, at + i / 2 / RATE - gamesound.now()))
             self.ring.write(at + i / 2 / RATE, pcm[i:i + step])
         return at
 
@@ -764,7 +773,8 @@ def audio(tmp_path, hf, monkeypatch):
     monkeypatch.setattr(speech, "CATALOGUE", cat)
     made = []
 
-    def build(languages=("ja",), nvidia=False, answers=("今日はいい天気ですね",), env=None, store=True, think=0.0):
+    def build(languages=("ja",), nvidia=False, answers=("今日はいい天気ですね",), env=None, store=True, think=0.0, bench=None,
+              settings=None):
         config = SimpleNamespace(data_dir=tmp_path / "data", log_dir=tmp_path / "data" / "logs", network_mode="direct",
                                  socks="127.0.0.1:9050", engine_dir=tmp_path / "engine", root=tmp_path)
         host = SimpleNamespace(bar=FakeBar())
@@ -777,11 +787,13 @@ def audio(tmp_path, hf, monkeypatch):
             return speech.Server(*args, launcher=fake_launch(env), **kw)
 
         gt = gametext.GameText(config, host, procs=procs, clipboard_factory=FakeClipboard, popup=lambda t, x: None,
-                               cards=cards, audio={"here": True, "server_factory": factory,
+                               cards=cards, audio={"here": True, "server_factory": factory, "bench_runner": bench,
                                                    "cards": (["NVIDIA GeForce GTX 1660"] if nvidia else ["Intel(R) UHD Graphics"], nvidia)})
         cards.g = gt
         gt.audio.downloads._sleep = lambda s: None
         gt.start()
+        if settings:
+            gt.update(settings)
         made.append(gt)
         gt.answers = list(answers)
         gt.think = think
@@ -859,14 +871,15 @@ def listening(gt, pid=4242):
 
 
 def test_a_game_s_lines_heard_written_and_shown_with_their_sound_for_anki(audio):
-    gt = audio.build(languages=("ja",), answers=["今日はいい天気ですね", "ご視聴ありがとうございました", "散歩に行こうか"])
+    gt = audio.build(languages=("ja",), answers=["今日はいい天気ですね", "ご視聴ありがとうございました", "散歩に行こうか"],
+                     settings={"audio_pause": "0.45", "audio_join": False})
     install(gt, "engine-cpu", "general")
     assert gt.host.bar.on is False
     game = listening(gt)
     assert gt.host.bar.on is True  # (the floating subtitles turned on with the tab, as for the clipboard and the screen)
     # The game's sound is kept, for audio subtitles, while they listen.
     assert gt.cards.sound.status()["holders"].get("audio") == 4242
-    first = game.play(hush(0.5) + tone(1.2) + hush(0.9) + tone(0.8) + hush(0.9) + tone(1.0) + hush(0.9))
+    first = game.play(hush(0.5) + tone(1.2) + hush(0.9) + tone(0.8) + hush(0.9) + tone(1.0) + hush(0.9), live=True)
     wait_for(lambda: len(gt.host.bar.lines) >= 2, timeout=15)
     time.sleep(0.5)
     # The second, what Whisper writes over music, is not shown.
@@ -1003,11 +1016,12 @@ def test_removing_what_is_listened_with_stops_listening_first(audio):
 
 def test_lines_heard_too_late_are_skipped_and_said(audio, monkeypatch):
     # (each line as if it came much later than it was said: the model too slow for this PC)
-    monkeypatch.setattr(speech, "BEHIND_MOST", -60.0)
-    gt = audio.build(answers=["一", "二", "三"])
+    timing = speech.SpeechText.timing
+    monkeypatch.setattr(speech.SpeechText, "timing", lambda self: dict(timing(self), behind=-60.0))
+    gt = audio.build(answers=["一", "二", "三"], settings={"audio_pause": "0.45"})
     install(gt, "engine-cpu", "general")
     game = listening(gt)
-    game.play(say(0.6) + hush(0.6) + say(0.6) + hush(0.6) + say(0.6) + hush(0.6))
+    game.play(hush(0.3) + say(0.8) + hush(0.6) + say(0.8) + hush(0.6) + say(0.8) + hush(0.8), live=True)
     wait_for(lambda: audio_state(gt)["dropped"] == 3, timeout=15)
     assert gt.host.bar.lines == [] and not [e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]
     assert sum("too slow for this PC" in line[2] for line in gt.log) == 1  # (said once)
@@ -1027,3 +1041,169 @@ def test_audio_subtitles_need_windows(tmp_path):
         assert ask(gt, "audio-nonsense")["status"] == 404
     finally:
         gt.close()
+
+
+# ---------------------------------------------------------------- line timing, for quick PCs and slow ones (0.17.1)
+
+
+def test_a_longer_pause_keeps_a_sentence_with_breaths_in_it_together():
+    breaths = hush(0.5) + say(1.0) + hush(0.6) + say(1.0) + hush(0.6) + say(0.8) + hush(1.6)
+    assert len(segments_with(breaths, 0.45)) == 3
+    assert len(segments_with(breaths, 0.9)) == 1
+    # The longest a line is: cut at its quietest within it.
+    long = say(14.0) + hush(1.5)
+    assert all(length <= 6.05 for _a, length in segments_with(long, 0.9, most=6.0))
+    assert len(segments_with(long, 0.9, most=15.0)) == 1
+
+
+def segments_with(pcm, pause, most=10.0):
+    seg = speech.Segmenter(RATE, pause, most)
+    step = int(0.05 * RATE) * 2
+    for i in range(0, len(pcm), step):
+        seg.feed(i / 2 / RATE, pcm[i:i + step])
+    seg.quiet()
+    return [(round(at, 2), round(len(p) / 2 / RATE, 2)) for at, p in seg.ready]
+
+
+def test_the_window_a_line_is_heard_in():
+    assert speech.window_for(1.5) == 256      # (the least: shorter is heard worse)
+    assert speech.window_for(3.0) == 256
+    assert speech.window_for(10.0) == 576     # (its 10 seconds and one more, 50 steps a second)
+    assert speech.window_for(29.0) == 0       # (the whole 30 seconds)
+
+
+GTX_1660_BENCH = """ggml_cuda_init: found 1 CUDA devices:
+  Device 0: NVIDIA GeForce GTX 1660, compute capability 7.5, VMM: yes
+
+system_info: n_threads = 4 / 4 | WHISPER : COREML = 0 | OPENVINO = 0 | CUDA : ARCHS = 520 | PEER_MAX_BATCH_SIZE = 128 | CPU : SSE3 = 1 |
+whisper_backend_init_gpu: using CUDA0 backend
+whisper_print_timings:     load time =  1426.48 ms
+whisper_print_timings:   encode time =  4199.92 ms /     1 runs (  4199.92 ms per run)
+whisper_print_timings:   decode time =   499.46 ms /   256 runs (     1.95 ms per run)
+whisper_print_timings:   batchd time =   125.27 ms /   320 runs (     0.39 ms per run)
+whisper_print_timings:    total time =  6801.67 ms
+"""
+
+
+def test_what_the_engine_says_of_the_card_it_uses():
+    said = speech.engine_said(GTX_1660_BENCH.splitlines())
+    assert said == {"card": "NVIDIA GeForce GTX 1660", "cc": "7.5", "gpu": True, "archs": "520"}
+    # Built for cards before this one: said; for this one or newer, not.
+    assert speech.older_build(said)
+    assert not speech.older_build(dict(said, archs="520,610,750,860"))
+    assert not speech.older_build(dict(said, cc="5.2"))
+    assert not speech.older_build({"card": "", "cc": "", "gpu": False, "archs": ""})
+    assert speech.engine_said(["whisper_backend_init_gpu: no GPU found"])["gpu"] is False
+    assert speech.bench_said(GTX_1660_BENCH) == {"encode_ms": 4199.92, "word_ms": 499.46 / 256}
+
+
+def test_test_my_pc_measures_and_advises(audio):
+    ran = []
+
+    def bench(command, cwd, timeout):
+        ran.append(command)
+        return 0, outputs.pop(0)
+
+    outputs = [GTX_1660_BENCH,
+               GTX_1660_BENCH.replace("4199.92", "700.00").replace("ARCHS = 520", "ARCHS = 520,610,750,860"),
+               GTX_1660_BENCH.replace("4199.92", "30000.00"), "error: failed to load model\n"]
+    gt = audio.build(nvidia=True, bench=bench)
+    assert "speech engine" in ask(gt, "audio-test")["error"]
+    install(gt, "engine-nvidia", "general")
+
+    def tested():
+        assert ask(gt, "audio-test")["ok"]
+        wait_for(lambda: audio_state(gt)["bench"].get("state") in ("done", "failed"))
+        return audio_state(gt)["bench"]
+
+    # A GTX 1660 with whisper.cpp's own NVIDIA build: a line's own length keeps up; the build said to be older.
+    b = tested()
+    assert ran[0][0].endswith("whisper-bench.exe") and "-ng" not in ran[0]
+    assert ran[0][ran[0].index("-m") + 1].endswith("ggml-large-v3-turbo-q5_0.bin")
+    assert b["advice"] == "line" and b["full_ms"] == 4239 and b["line_ms"] == 756
+    assert "built this NVIDIA engine for older cards (architecture 520)" in b["text"] and b["card"] == "NVIDIA GeForce GTX 1660"
+    # A quick card, with a build for it: the whole window, and nothing said of the build.
+    b = tested()
+    assert b["advice"] == "full" and "older" not in b["text"]
+    # Too slow even so: a smaller model.
+    assert tested()["advice"] == "smaller"
+    b = tested()
+    assert b["state"] == "failed" and "did not finish" in b["error"]
+    # Not while listening (the card is the game's and the engine's then).
+    listening(gt)
+    assert "Stop listening first" in ask(gt, "audio-test")["error"]
+
+
+def test_each_line_is_heard_in_a_window_of_its_own_length_or_the_whole(audio):
+    gt = audio.build(answers=["一。"])
+    install(gt, "engine-cpu", "general")
+    game = listening(gt)
+    game.play(say(1.5) + hush(1.2))
+    wait_for(lambda: gt.host.bar.lines, timeout=15)
+    asked = [e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]
+    assert asked[0]["fields"]["audio_ctx"] == "256"
+    ask(gt, "settings", {"settings": {"audio_window": "full"}})
+    game.play(say(1.5) + hush(1.2))
+    wait_for(lambda: len([e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]) == 2, timeout=15)
+    asked = [e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]
+    assert "audio_ctx" not in asked[1]["fields"]
+
+
+def test_the_pieces_of_a_sentence_are_joined_on_the_bar(audio):
+    gt = audio.build(answers=["今日は、", "いい天気ですね。", "次の話"], settings={"audio_pause": "0.45"})
+    install(gt, "engine-cpu", "general")
+    game = listening(gt)
+    first = game.play(hush(0.3) + say(1.0) + hush(0.7) + say(1.0) + hush(0.7) + say(1.0) + hush(1.2), live=True)
+    wait_for(lambda: len(gt.host.bar.lines) == 3, timeout=15)
+    # The second goes on from the first (which ended in 、); the third follows a sentence's end: a line of its own.
+    assert gt.host.bar.lines == ["今日は、", "今日は、いい天気ですね。", "次の話"]
+    lines = list(gt.cards._lines["bar"])
+    assert lines[1]["text"] == "今日は、いい天気ですね。" and abs(lines[1]["at"] - lines[0]["at"]) < 0.01
+    assert first <= lines[0]["at"] <= first + 0.6
+    # Joining off: each piece apart.
+    ask(gt, "settings", {"settings": {"audio_join": False}})
+    gt.audio.downloads.target("general").write_text(json.dumps({"answers": ["それで、", "終わり"]}))
+    ask(gt, "audio-stop")
+    game = listening(gt)
+    game.play(hush(0.3) + say(1.0) + hush(0.7) + say(1.0) + hush(1.2), live=True)
+    wait_for(lambda: len(gt.host.bar.lines) == 5, timeout=15)
+    assert gt.host.bar.lines[3:] == ["それで、", "終わり"]
+
+
+def test_pieces_waiting_for_a_slow_engine_are_heard_together(audio):
+    gt = audio.build(answers=["一つ目。", "二つ目と三つ目。"], think=4.5, settings={"audio_pause": "0.45", "audio_join": False})
+    install(gt, "engine-cpu", "general")
+    game = listening(gt)
+    game.play(hush(0.3) + say(1.0) + hush(0.7) + say(1.0) + hush(0.7) + say(1.0) + hush(1.2), live=True)
+    wait_for(lambda: len(gt.host.bar.lines) == 2, timeout=20)
+    asked = [e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]
+    assert len(asked) == 2 and asked[1]["seconds"] > asked[0]["seconds"] * 1.6
+    assert audio_state(gt)["dropped"] == 0
+
+
+def test_the_card_the_engine_uses_is_said(audio):
+    gt = audio.build(nvidia=True)
+    install(gt, "engine-nvidia", "general")
+    model = gt.audio.downloads.target("general")
+    model.write_text(json.dumps({"answers": ["x"], "card": "NVIDIA GeForce GTX 1660", "cc": "7.5"}))
+    listening(gt)
+    info = audio_state(gt)["engine_info"]
+    assert info["card"] == "NVIDIA GeForce GTX 1660" and info["gpu"] is True and info["engine"] == "engine-nvidia"
+    # An NVIDIA engine that found no card it can use: said.
+    ask(gt, "audio-stop")
+    model.write_text(json.dumps({"answers": ["x"]}))
+    listening(gt)
+    assert audio_state(gt)["engine_info"]["gpu"] is False
+    assert any("found no NVIDIA card it can use" in line[2] for line in gt.log)
+
+
+def test_line_timing_settings_and_their_choices(audio):
+    gt = audio.build()
+    t = audio_state(gt)["timing"]
+    assert t == {"pause": 0.9, "longest": 10.0, "window": "line", "join": True, "behind": 20.0}
+    got = ask(gt, "settings", {"settings": {"audio_pause": "1.5", "audio_longest": "15", "audio_window": "full",
+                                            "audio_join": False, "audio_behind": "60"}})["settings"]
+    assert (got["audio_pause"], got["audio_longest"], got["audio_window"], got["audio_join"], got["audio_behind"]) == \
+        ("1.5", "15", "full", False, "60")
+    got = ask(gt, "settings", {"settings": {"audio_pause": "0.1", "audio_window": "half", "audio_behind": "1"}})["settings"]
+    assert (got["audio_pause"], got["audio_window"], got["audio_behind"]) == ("1.5", "full", "60")

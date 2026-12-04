@@ -201,3 +201,49 @@ def test_the_licences_and_where_each_comes_from(browser, site):  # noqa: F811
         assert words in text, words
     look(page, pane, "audio-licences", "details:has(summary:has-text('Licences'))")
     assert not errors, errors
+
+
+def test_line_timing_and_test_my_pc(browser, site):  # noqa: F811
+    page, errors = open_page(browser, site, "?audio=ja&card=nvidia")
+    page.evaluate("() => { globalThis.__audioStep = 30; }")
+    panel, pane = audio_tab(page)
+    settings = pane.locator("details:has(summary:has-text('Audio settings'))")
+    settings.locator("summary").click()
+    # Line timing, as every PC needs: the defaults.
+    pause = settings.locator(".field:has-text('A line ends after a pause of') select")
+    assert pause.input_value() == "0.9"
+    assert pause.evaluate("s => [...s.options].map((o) => o.value)") == ["0.45", "0.7", "0.9", "1.2", "1.5"]
+    assert settings.locator(".field:has-text('Longest line') select").input_value() == "10"
+    assert settings.locator(".field:has-text('Each line is heard') select").input_value() == "line"
+    assert settings.locator(".field:has-text('Skip a line that comes later than') select").input_value() == "20"
+    assert settings.locator("label:has-text('Join the pieces of a sentence') input").is_checked()
+    pause.select_option("1.2")
+    assert calls(page, "games/settings")[-1] == {"settings": {"audio_pause": "1.2"}}
+    settings.locator("label:has-text('Join the pieces of a sentence') input").uncheck()
+    assert calls(page, "games/settings")[-1] == {"settings": {"audio_join": False}}
+    look(page, pane, "audio-timing", ".sec:has-text('Line timing')")
+    # Test my PC: only with something to test with.
+    test = pane.get_by_role("button", name="Test my PC")
+    assert test.is_disabled()
+    row(pane, "engine-nvidia").get_by_role("button", name="Download (457 MB)").click()
+    row(pane, "general").get_by_role("button", name="Download (574 MB)").click()
+    row(pane, "general").locator(".st:has-text('Downloaded · chosen')").wait_for(timeout=15000)
+    row(pane, "engine-nvidia").locator(".st:has-text('Downloaded')").wait_for(timeout=15000)
+    test.click()
+    pane.locator(".dl:has-text('How quick is this PC?') .small:has-text('A 3-second line takes about 0.8 s in its own window, 4.2 s in the whole 30 seconds (General model)')").wait_for()
+    assert "built this NVIDIA engine for older cards" in pane.locator(".dl:has-text('How quick is this PC?')").inner_text()
+    # Already each line's own length: nothing to change.
+    assert not pane.get_by_role("button", name="Use each line’s own length").is_visible()
+    look(page, pane, "audio-test-1660", ".dl:has-text('How quick is this PC?')")
+    # A quick card: the whole 30 seconds offered, and chosen at a click.
+    page.evaluate("() => { globalThis.__benchQuick = true; }")
+    pane.get_by_role("button", name="Test again").click()
+    pane.get_by_role("button", name="Use the whole 30 seconds").click()
+    assert calls(page, "games/settings")[-1] == {"settings": {"audio_window": "full"}}
+    # Listening: the card it really runs on.
+    games = pane.locator("select[aria-label='The game to listen to']")
+    games.select_option("4242")
+    pane.get_by_role("button", name="Listen", exact=True).click()
+    pane.locator(".how:has-text('General model on the NVIDIA card (GeForce GTX 1660)')").wait_for()
+    assert pane.get_by_role("button", name="Test again").is_disabled()
+    assert not errors, errors

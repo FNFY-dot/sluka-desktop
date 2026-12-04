@@ -1017,6 +1017,20 @@
           + 'shouting, or several voices at once is heard less well, and every model mishears at times: where a line looks '
           + 'wrong, trust your ears.' })),
       A.cards);
+    A.testButton = el('button', { type: 'button', class: 'btn', text: 'Test my PC',
+      onclick: async () => {
+        const answer = await call('games/audio-test', {});
+        A.testError = answer && answer.ok === false ? answer.error || 'It could not be tested.' : '';
+        render();
+      } });
+    A.testText = el('div', { class: 'small' });
+    A.testApply = el('button', { type: 'button', class: 'btn primary', text: 'Use what fits', hidden: true,
+      onclick: () => call('games/settings', { settings: { audio_window: A.testApply.dataset.window } }) });
+    A.test = el('div', { class: 'dl' },
+      el('div', { class: 'dlhead' }, el('b', { text: 'How quick is this PC?' })),
+      el('div', { class: 'about', text: 'Runs whisper.cpp’s own benchmark with the engine and model chosen (a minute on a '
+        + 'graphics card, more on the processor), and says what keeps up here.' }),
+      A.testText, el('div', { class: 'row' }, A.testButton, A.testApply));
     A.engines = el('div', {});
     A.models = el('div', {});
     A.modelNote = el('p', { class: 'note', hidden: true });
@@ -1029,7 +1043,18 @@
       el('div', { class: 'field' }, el('span', {}, 'Language listened for',
         el('small', { text: 'Sluka’s language: the one you are reading in Sluka now' })), A.lang),
       chooser('Speech engine', 'Automatic: the NVIDIA one where there is an NVIDIA card', 'audio_engine',
-        [['auto', 'Automatic'], ['nvidia', 'The NVIDIA graphics card'], ['cpu', 'The processor']]));
+        [['auto', 'Automatic'], ['nvidia', 'The NVIDIA graphics card'], ['cpu', 'The processor']]),
+      el('div', { class: 'sec', text: 'Line timing' }),
+      chooser('A line ends after a pause of', 'Longer keeps a sentence said with breaths in it together; shorter shows lines sooner',
+        'audio_pause', [['0.45', '0.45 s (quickest)'], ['0.7', '0.7 s'], ['0.9', '0.9 s'], ['1.2', '1.2 s'], ['1.5', '1.5 s (slow speech)']]),
+      chooser('Longest line', 'Speech that goes on without a pause is cut where it is quietest', 'audio_longest',
+        [['6', '6 s'], ['10', '10 s'], ['15', '15 s']]),
+      chooser('Each line is heard', 'Its own length: many times quicker, for most PCs. The whole 30 seconds: Whisper’s most '
+        + 'accurate, for a quick graphics card ("Test my PC" says which)', 'audio_window',
+        [['line', 'In a window its own length'], ['full', 'In Whisper’s whole 30-second window']]),
+      option('Join the pieces of a sentence', 'A piece said right after a line that did not end a sentence (。！？) is added to it', 'audio_join'),
+      chooser('Skip a line that comes later than', 'Where the engine cannot keep up', 'audio_behind',
+        [['10', '10 s'], ['20', '20 s'], ['60', '60 s']]));
     A.licences = el('ul', { class: 'small' });
     const audioLegal = el('details', { class: 'more' }, el('summary', { text: 'Licences, and where each comes from' }),
       el('p', { class: 'small', text: 'None of these comes with Sluka Desktop. Each is downloaded only when you ask, from its '
@@ -1050,6 +1075,7 @@
       A.needs,
       el('div', { class: 'sec', text: 'Speech engine' }), A.engines,
       el('div', { class: 'sec', text: 'Models' }), A.modelNote, A.models,
+      el('div', { class: 'sec', text: 'This PC' }), A.test,
       el('div', { class: 'row' }, A.used, A.removeAll),
       audioSettings, audioLegal, audioLog);
     const audioPane = el('div', { dataset: { pane: 'audio' } },
@@ -1610,7 +1636,11 @@
       const parts = [];
       if (status.state === 'failed' || status.state === 'stopped') parts.push(status.text || label);
       else if (label) parts.push(label);
-      if (a.listening && model) parts.push(`${model.name} model on ${engine ? (engine.gpu ? 'the NVIDIA card' : 'the processor') : '—'}`);
+      const info = a.engine_info || {};
+      const where = !engine ? '—' : !engine.gpu ? 'the processor'
+        : info.gpu === false ? 'the processor (the NVIDIA engine found no card it can use)'
+          : `the NVIDIA card${info.card ? ` (${info.card.replace(/^NVIDIA /, '')})` : ''}`;
+      if (a.listening && model) parts.push(`${model.name} model on ${where}`);
       if (a.listening && a.lang?.name) parts.push(a.lang.name);
       A.how.textContent = parts.filter(Boolean).join(' · ');
       if (tone) A.how.dataset.tone = tone;
@@ -1625,6 +1655,22 @@
       A.when.textContent = when + (a.dropped ? ` ${a.dropped} line${a.dropped === 1 ? ' was' : 's were'} skipped: the model is too slow for this PC.` : '');
       A.when.hidden = !A.when.textContent;
     }
+
+    // "Test my PC"
+    const b = a.bench || {};
+    const secs = (ms) => `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
+    A.testButton.disabled = b.state === 'running' || !a.ready || !!a.listening;
+    A.testButton.textContent = b.state === 'running' ? 'Testing…' : b.state ? 'Test again' : 'Test my PC';
+    A.testText.textContent = A.testError || (b.state === 'running' ? 'Testing — this takes a minute or so…'
+      : b.state === 'failed' ? b.error
+        : b.state === 'done' ? `A 3-second line takes about ${secs(b.line_ms)} in its own window, ${secs(b.full_ms)} in the whole `
+          + `30 seconds (${byId[b.model]?.name || b.model} model). ${b.text}`
+          : a.listening ? 'Stop listening to test.' : '');
+    A.testText.hidden = !A.testText.textContent;
+    const fits = b.state === 'done' && (b.advice === 'full' || b.advice === 'line') ? b.advice : '';
+    A.testApply.hidden = !fits || (s.settings?.audio_window || 'line') === fits;
+    A.testApply.dataset.window = fits;
+    A.testApply.textContent = fits === 'full' ? 'Use the whole 30 seconds' : 'Use each line’s own length';
 
     // this computer
     const nvidiaName = (a.cards || []).find((n) => /nvidia/i.test(n));

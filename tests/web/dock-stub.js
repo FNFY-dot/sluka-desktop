@@ -38,6 +38,7 @@
       vision_key_read: 'Alt+S', vision_key_auto: '', vision_key_clear: 'Alt+V', vision_key_pause: 'Alt+P', vision_key_freeze: 'Alt+F',
       lens_ok: false,
       audio_model: 'general', audio_engine: 'auto', audio_lang: 'sluka',
+      audio_pause: '0.9', audio_longest: '10', audio_window: 'line', audio_join: true, audio_behind: '20',
     },
     engine: broken
       ? { ...ENGINE, missing: ['LunaHook32.dll'], error: 'Some of the engine’s files are missing from C:\\Sluka\\engine: LunaHook32.dll. An antivirus (Windows Security) may have taken them away.' }
@@ -72,6 +73,7 @@
       japanese: audioLang === 'ja', ready: false, target: null, listening: false, picking: 0, status: { state: '', text: '' },
       error: '', note: '', last: { text: '', at: 0, ms: 0, seconds: 0, heard: '' }, heard: 0, dropped: 0, busy: '',
       folder: 'C:\\Users\\you\\Sluka Desktop\\data\\speech', used: 0, free: 120e9, vad: null, langs: LANGS,
+      engine_info: {}, bench: {}, older: false,
     },
   };
   // ---- audio subtitles (speech.py's state)
@@ -399,6 +401,7 @@
           setTimeout(() => {
             S.audio.status = { state: 'listening', text: '' };
             S.audio.vad = true;
+            S.audio.engine_info = nvidia ? { card: 'NVIDIA GeForce GTX 1660', cc: '7.5', gpu: true, archs: '', engine: 'engine-nvidia' } : { gpu: false };
             bump();
           }, 300);
           setTimeout(() => {
@@ -413,6 +416,23 @@
           Object.assign(S.audio, { listening: false, status: { state: 'stopped', text: '' } });
           bump();
           return { ok: true };
+        case 'games/audio-test': {
+          if (S.audio.listening) return { ok: false, error: 'Stop listening first: the test needs the graphics card (or processor) to itself.' };
+          const engine = S.audio.engine.id;
+          const model = S.audio.model.id;
+          S.audio.bench = { state: 'running', engine, model };
+          bump();
+          setTimeout(() => {
+            const quick = globalThis.__benchQuick;
+            S.audio.bench = quick
+              ? { state: 'done', engine, model, advice: 'full', full_ms: 1180, line_ms: 260, card: 'NVIDIA GeForce RTX 4070', cc: '8.9', archs: '520',
+                text: 'This PC writes a line down quickly even in the whole 30-second window: “Full 30 seconds” gives the best accuracy here.' }
+              : { state: 'done', engine, model, advice: 'line', full_ms: 4239, line_ms: 756, card: 'NVIDIA GeForce GTX 1660', cc: '7.5', archs: '520',
+                text: '“Each line’s own length” keeps up here; the whole window would not.  whisper.cpp built this NVIDIA engine for older cards (architecture 520); your NVIDIA GeForce GTX 1660 (7.5) runs it more slowly than a build for it would.' };
+            bump();
+          }, 300);
+          return { ok: true, running: true };
+        }
         case 'games/audio-pick':
           S.audio.picking = 10;
           bump();

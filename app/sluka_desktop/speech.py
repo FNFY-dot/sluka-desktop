@@ -33,6 +33,7 @@ import hashlib
 import http.client
 import json
 import logging
+import math
 import os
 import queue
 import re
@@ -929,8 +930,11 @@ class Segmenter:
     """A game's sound, fed as it comes (``feed``), cut into what was said: ``ready`` fills with (time, pcm) -- the
     time it began, by gamesound's clock, and its sound (16-bit, one channel, at ``rate``)."""
 
-    def __init__(self, rate: int = gamesound.RATE):
+    def __init__(self, rate: int = gamesound.RATE, quiet_after: float = QUIET_AFTER, most: float = MOST_SECONDS):
         self.rate = int(rate)
+        #: How long a pause ends a line, and how long a line may be at most (Audio settings, "Line timing").
+        self.quiet_after = float(quiet_after)
+        self.most = float(most)
         self.frame = max(1, int(self.rate * FRAME)) * 2  # bytes
         self._levels: collections.deque = collections.deque(maxlen=int(FLOOR_SECONDS / FRAME))
         self._floor = 0.0
@@ -993,12 +997,12 @@ class Segmenter:
                 self._voiced += 1
         else:
             self._quiet += 1
-        if self._quiet * FRAME >= QUIET_AFTER:
+        if self._quiet * FRAME >= self.quiet_after:
             keep = len(self._cur) - self._quiet + int(POST / FRAME)
             self._close(keep)
-        elif len(self._cur) * FRAME >= MOST_SECONDS:
+        elif len(self._cur) * FRAME >= self.most:
             # Too long without a pause: cut where it is quietest in its last few seconds, and go on from there.
-            look = int(3.0 / FRAME)
+            look = int(min(3.0, self.most / 3) / FRAME)
             start = max(int(LEAST_SPEECH / FRAME), len(self._cur) - look)
             cut = min(range(start, len(self._cur)), key=lambda i: self._cur[i][2])
             rest = self._cur[cut:]
@@ -1196,6 +1200,47 @@ class ServerError(Exception):
     pass
 
 
+#: Whisper hears in windows of 30 seconds -- 1500 of its encoder's steps, 50 a second.  A line heard in a window of
+#: its own length (and a second more) takes a fraction of the time: "Each line's own length" (Audio settings).
+WINDOW_STEPS = 1500
+WINDOW_LEAST = 256
+
+
+def window_for(seconds: float) -> int:
+    """The window a line of ``seconds`` is heard in (whisper.cpp's audio_ctx): 0 for the whole 30 seconds."""
+    steps = int(math.ceil((seconds + 1.0) * 50 / 32.0)) * 32
+    steps = max(WINDOW_LEAST, steps)
+    return 0 if steps >= WINDOW_STEPS else steps
+
+
+def engine_said(lines) -> dict:
+    """What whisper.cpp says of itself as it starts (its server or its benchmark): the NVIDIA card it found and its
+    compute capability, whether it uses it, and the card generations it was built for ("CUDA : ARCHS = 520")."""
+    out = {"card": "", "cc": "", "gpu": None, "archs": ""}
+    for line in lines:
+        found = re.search(r"Device \d+: (.+?), compute capability (\d+\.\d+)", line)
+        if found and not out["card"]:
+            out["card"], out["cc"] = found.group(1).strip(), found.group(2)
+        if re.search(r"using (CUDA|Vulkan|Metal)\d* backend", line):
+            out["gpu"] = True
+        elif "no GPU found" in line:
+            out["gpu"] = False
+        found = re.search(r"CUDA : ARCHS = ([\d,; ]+)", line)
+        if found:
+            out["archs"] = ",".join(a for a in re.split(r"[,; ]+", found.group(1)) if a)
+    return out
+
+
+def older_build(said: dict) -> bool:
+    """Whether the engine was built for older NVIDIA cards than the one here (it runs, more slowly than it could)."""
+    try:
+        cc = int(round(float(said.get("cc") or 0) * 10))
+        archs = [int(a) // 10 for a in str(said.get("archs") or "").split(",") if a.strip().isdigit()]
+    except ValueError:
+        return False
+    return bool(cc and archs) and max(archs) < cc
+
+
 def _free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -1323,12 +1368,18 @@ class Server:
         last = [ln for ln in self.output if ln.strip()][-2:]
         return (why or f"the engine ended as it started (code {code})") + (f" -- it said: {' / '.join(last)}" if last and not why else "")
 
-    def ask(self, wav: bytes, lang: str) -> dict:
-        """What was said in ``wav`` (a 16 kHz WAV file): whisper.cpp's verbose JSON."""
+    def said(self) -> dict:
+        return engine_said(list(self.output))
+
+    def ask(self, wav: bytes, lang: str, window: int = 0) -> dict:
+        """What was said in ``wav`` (a 16 kHz WAV file): whisper.cpp's verbose JSON.  ``window``: the window it is
+        heard in (audio_ctx; 0: the whole 30 seconds)."""
         if not self.alive:
             raise ServerError("the engine has stopped")
         fields = {"response_format": "verbose_json", "temperature": "0.0", "temperature_inc": "0.2",
                   "language": lang or "auto", "no_context": "true", "suppress_non_speech": "true"}
+        if window:
+            fields["audio_ctx"] = str(int(window))
         body, kind = _multipart(fields, "file", "line.wav", wav)
         request = urllib.request.Request(f"http://127.0.0.1:{self.port}/inference", data=body, method="POST",
                                          headers={"Content-Type": kind})
@@ -1372,14 +1423,47 @@ BEHIND_MOST = 20.0
 SILENT_AFTER = 0.5
 PICK_SECONDS = 10.0
 #: The utterances waiting to be heard, at most (the oldest dropped beyond).
-WAITING_MOST = 6
+WAITING_MOST = 12
+#: Waiting utterances this close to each other are heard together, in one go (the engine behind).
+TOGETHER_WITHIN = 3.0
+#: What a line that goes on ends in (a sentence's end): one that does not is joined by the next piece said.
+SENTENCE_ENDS = "。！？!?.…‥♪～~」』）)\"'”"
+#: Audio settings' line timing: their choices (gametext.AUDIO_CHOICES) and what each means.
+PAUSES = ("0.45", "0.7", "0.9", "1.2", "1.5")
+LONGEST = ("6", "10", "15")
+WINDOWS = ("line", "full")
+BEHIND = ("10", "20", "60")
+BENCH_SECONDS = 600.0
+
+
+def ends_sentence(text: str) -> bool:
+    text = text.rstrip()
+    return not text or text[-1] in SENTENCE_ENDS
+
+
+def _run(command: list[str], cwd: str, timeout: float) -> tuple[int, str]:
+    done = subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          timeout=timeout, creationflags=CREATE_NO_WINDOW if IS_WINDOWS else 0)
+    return done.returncode, done.stdout.decode("utf-8", "replace")
+
+
+def bench_said(output: str) -> dict:
+    """whisper-bench's timings: its encoder's time for one 30-second window, and its decoder's for one word."""
+    out = {}
+    found = re.search(r"encode time\s*=\s*([\d.]+) ms", output)
+    if found:
+        out["encode_ms"] = float(found.group(1))
+    found = re.search(r"decode time\s*=\s*([\d.]+) ms\s*/\s*(\d+) runs", output)
+    if found and int(found.group(2)):
+        out["word_ms"] = float(found.group(1)) / int(found.group(2))
+    return out
 
 
 class SpeechText:
     """The Audio tab: what can be downloaded for it, the game listened to, and its lines."""
 
     def __init__(self, owner, downloads: Downloads | None = None, server_factory=None, cards=None, here: bool | None = None,
-                 clock=None):
+                 clock=None, bench_runner=None):
         self.g = owner
         config = owner.config
         self.folder = Path(config.data_dir) / "speech"
@@ -1415,6 +1499,12 @@ class SpeechText:
         self._next_alive = 0.0
         self._last_sent = ("", 0.0)
         self._langs: tuple | None = None
+        #: The line shown last, while the next piece said may still be joined to it.
+        self._joined: dict | None = None
+        #: What the engine said of itself as it last started (engine_said), and "Test my PC" (test).
+        self.engine_info: dict = {}
+        self.bench: dict = {}
+        self._bench_runner = bench_runner or _run
         self._downloaded_before = {i for i in CATALOGUE if self.downloads.installed(i)}
 
     # -------------------------------------------------------------- this computer
@@ -1492,6 +1582,21 @@ class SpeechText:
                     why = f"the {name} model is not downloaded"
                 return other, why
         return "", ""
+
+    def timing(self) -> dict:
+        """Audio settings' line timing: the pause that ends a line, its longest, the window it is heard in, whether its
+        pieces are joined, and how late a line may be shown."""
+        settings = self.g.settings
+
+        def number(key, default):
+            try:
+                return float(settings.get(key))
+            except (TypeError, ValueError):
+                return default
+
+        return {"pause": number("audio_pause", 0.9), "longest": number("audio_longest", 10.0),
+                "window": settings.get("audio_window") or "line", "join": settings.get("audio_join", True) is not False,
+                "behind": number("audio_behind", BEHIND_MOST)}
 
     def ask_lang(self, model: str) -> str:
         code, _ = self.lang()
@@ -1595,6 +1700,7 @@ class SpeechText:
             self.note = ""
             self.dropped = 0
             self._said_behind = False
+            self._joined = None
             self.status = {"state": "starting", "text": ""}
             self._stop = threading.Event()
             self._utterances = queue.Queue()
@@ -1735,26 +1841,36 @@ class SpeechText:
                 stop.wait(0.1)
         if ring is None:
             return
-        seg = Segmenter(ring.rate)
+        timing = self.timing()
+        seg = Segmenter(ring.rate, timing["pause"], timing["longest"])
         cursor = self.clock()  # (from now on: what the game played before it was listened to is not heard)
         silent = False
         last_came = time.monotonic()
+        looks = 0
         while not stop.wait(0.05):
+            looks += 1
+            if looks % 20 == 0:  # (Audio settings changed while listening: from now on)
+                timing = self.timing()
+                seg.quiet_after, seg.most = timing["pause"], timing["longest"]
+            silent_after = max(SILENT_AFTER, seg.quiet_after)
             span = ring.span()
             if span is None:
                 continue
             start, end = span
             if end > cursor + 0.001:
                 cursor = max(cursor, start)
+                pcm, at = ring.cut(cursor, end), cursor
                 if silent:
-                    # The sound comes again after a silence: from a little before it, so that no word loses its start
-                    # (and not the whole silence between, which the ring keeps as silence).
-                    cursor = max(cursor, end - SILENT_AFTER - 0.1)
+                    # The sound comes again after a silence (which the ring keeps as silence: nothing came): from a
+                    # little before where it comes again, so that no word loses its start.
+                    lead = len(pcm) - len(pcm.lstrip(b"\0"))
+                    skip = max(0, lead - lead % 2 - int(0.3 * ring.rate) * 2)
+                    pcm, at = pcm[skip:], cursor + skip / 2 / ring.rate
                     silent = False
-                seg.feed(cursor, ring.cut(cursor, end))
+                seg.feed(at, pcm)
                 cursor = end
                 last_came = time.monotonic()
-            elif not silent and time.monotonic() - last_came > SILENT_AFTER:
+            elif not silent and time.monotonic() - last_came > silent_after:
                 seg.quiet()
                 silent = True
             while seg.ready:
@@ -1836,6 +1952,18 @@ class SpeechText:
         with self._lock:
             self.server, self.server_for = server, want
             self.status = {"state": "listening", "text": ""}
+            try:
+                self.engine_info = dict(server.said(), engine=engine)
+            except Exception:
+                self.engine_info = {"engine": engine}
+        info = self.engine_info
+        if gpu and info.get("gpu") is False:
+            self.g.note("Audio subtitles: the NVIDIA engine found no NVIDIA card it can use, so it runs on the processor "
+                        "(slowly).  An NVIDIA driver from 2023 or later is needed.", "error")
+        elif gpu and older_build(info):
+            self.g.note(f"Audio subtitles: whisper.cpp's NVIDIA engine was built for older cards (architecture "
+                        f"{info['archs']}); your {info.get('card') or 'card'} ({info['cc']}) runs it more slowly than it "
+                        "could.  “Each line’s own length” (Audio settings) keeps it quick; “Test my PC” says how quick.")
         if vad is not None and not server.vad_on:
             self.g.note("Audio subtitles: this engine has no speech detector; music may be taken for speech now and then.")
         self.g._changed()
@@ -1853,9 +1981,25 @@ class SpeechText:
                     if self.status.get("state") == "hearing" and utterances.empty():
                         self.status = {"state": "listening", "text": ""}
                 continue
+            timing = self.timing()
+            # Pieces waiting close to each other (the engine behind): heard together, in one go.
+            while True:
+                try:
+                    nxt = utterances.queue[0]
+                except IndexError:
+                    break
+                end = at + len(pcm) / 2 / rate
+                if nxt[2] != rate or nxt[0] - end > TOGETHER_WITHIN or (nxt[0] + len(nxt[1]) / 2 / rate) - at > timing["longest"] * 1.5:
+                    break
+                try:
+                    nxt = utterances.get_nowait()
+                except queue.Empty:
+                    break
+                gap = max(0.0, min(0.3, nxt[0] - end))
+                pcm = pcm + bytes(int(gap * rate) * 2) + nxt[1]
             seconds = len(pcm) / 2 / rate
             late = self.clock() - (at + seconds)
-            if late > BEHIND_MOST:
+            if late > timing["behind"]:
                 self._behind(late)
                 continue
             server = self._server(stop)
@@ -1868,7 +2012,8 @@ class SpeechText:
             code = self.ask_lang(model)
             started = time.monotonic()
             try:
-                answer = server.ask(gamesound.wav(to_16k(pcm, rate), 16000), code)
+                window = window_for(seconds) if timing["window"] == "line" else 0
+                answer = server.ask(gamesound.wav(to_16k(pcm, rate), 16000), code, window)
             except ServerError as err:
                 if stop.is_set():
                     return
@@ -1892,8 +2037,93 @@ class SpeechText:
                 self._last_sent = (text, at)
                 game = {"pid": target.get("pid", 0), "pids": target.get("pids") or [], "title": target.get("title", ""),
                         "exe": target.get("exe", "")} if target else None
-                self.g._deliver("audio", text, force=not (text == previous and at - when < 3.0), at=at, game=game)
+                joined = self._joined
+                start, shown = at, text
+                # A piece that goes on from the line before (said just after it, that line not ending a sentence): the
+                # two shown as one line, from where the first began (and its Anki card, its sound, from there).
+                if timing["join"] and joined and 0 <= at - joined["end"] <= max(2.5, timing["pause"] + 1.5) \
+                        and not ends_sentence(joined["text"]) and len(joined["text"]) + len(text) <= 240:
+                    start = joined["at"]
+                    shown = joined["text"] + ("" if code in UNSPACED else " ") + text
+                self._joined = {"text": shown, "at": start, "end": at + seconds}
+                self.g._deliver("audio", shown, force=shown != text or not (text == previous and at - when < 3.0),
+                                at=start, game=game)
             self.g._changed()
+
+    # -------------------------------------------------------------- "Test my PC"
+
+    def test(self) -> dict:
+        """whisper.cpp's own benchmark (whisper-bench, beside its server) run with the engine and model chosen: how
+        long a line takes to be written down here, in each window, and what fits this PC."""
+        if not self.here:
+            return {"ok": False, "error": "Audio subtitles need Windows."}
+        engine, _ = self.engine()
+        model, _ = self.model()
+        if not engine or not model:
+            return {"ok": False, "error": "Download a speech engine and a model first."}
+        if self.listening:
+            return {"ok": False, "error": "Stop listening first: the test needs the graphics card (or processor) to itself."}
+        with self._lock:
+            if self.bench.get("state") == "running":
+                return {"ok": True, "running": True}
+            exe = self.downloads.server_exe(engine)
+            bench = None
+            if exe is not None:
+                for name in ("whisper-bench.exe", "whisper-bench"):
+                    if (exe.parent / name).is_file():
+                        bench = exe.parent / name
+                        break
+            if bench is None:
+                return {"ok": False, "error": "This engine has no whisper-bench.exe to test with."}
+            gpu = bool(CATALOGUE[engine].get("gpu"))
+            self.bench = {"state": "running", "engine": engine, "model": model, "started": time.time()}
+        command = [str(bench), "-m", str(self.downloads.target(model)), "-t", str(threads_for(gpu))]
+        if not gpu:
+            command.append("-ng")
+        threading.Thread(target=self._test, args=(command, str(bench.parent), engine, model, gpu),
+                         name="sluka-speech-test", daemon=True).start()
+        self.g._changed()
+        return {"ok": True, "running": True}
+
+    def _test(self, command, cwd, engine, model, gpu) -> None:
+        log.info("speech test: %s", " ".join(command))
+        try:
+            code, output = self._bench_runner(command, cwd, BENCH_SECONDS)
+        except subprocess.TimeoutExpired:
+            code, output = -1, "(it took more than ten minutes)"
+        except OSError as err:
+            code, output = -1, str(err)
+        said = engine_said(output.splitlines())
+        times = bench_said(output)
+        result = {"state": "done", "engine": engine, "model": model, "at": time.time(), **said}
+        if "encode_ms" not in times:
+            last = [ln for ln in output.splitlines() if ln.strip()][-2:]
+            result.update(state="failed", error="The test did not finish" + (f": {' / '.join(last)}" if last else "") + ".")
+        else:
+            word = times.get("word_ms", 0.0)
+            # A line of 3 seconds, of about 20 words: in the whole window, and in one its own length.
+            full = times["encode_ms"] + 20 * word
+            line = times["encode_ms"] * window_for(3.0) / WINDOW_STEPS + 20 * word
+            result.update(encode_ms=round(times["encode_ms"]), word_ms=round(word, 2), full_ms=round(full), line_ms=round(line))
+            if full <= 1500:
+                result.update(advice="full", text="This PC writes a line down quickly even in the whole 30-second window: "
+                              "“Full 30 seconds” gives the best accuracy here.")
+            elif line <= 2000:
+                result.update(advice="line", text="“Each line’s own length” keeps up here; the whole window would not.")
+            else:
+                result.update(advice="smaller", text="Even a line’s own length is slow here with this model: a smaller "
+                              "model (Small, or Base) keeps up.")
+            if gpu and said.get("gpu") is False:
+                result["text"] += "  The NVIDIA engine found no NVIDIA card it can use: an NVIDIA driver from 2023 or later is needed."
+            elif gpu and older_build(said):
+                result["text"] += (f"  whisper.cpp built this NVIDIA engine for older cards (architecture {said['archs']}); "
+                                   f"your {said.get('card') or 'card'} ({said['cc']}) runs it more slowly than a build for it would.")
+        log.info("speech test: %s", {k: v for k, v in result.items() if k != "text"})
+        with self._lock:
+            self.bench = result
+        self.g.note(f"Audio subtitles, Test my PC: {result.get('text') or result.get('error')}",
+                    "error" if result["state"] == "failed" else "info")
+        self.g._changed()
 
     # -------------------------------------------------------------- what the tab shows
 
@@ -1949,6 +2179,8 @@ class SpeechText:
                 "busy": self.downloads.busy(),
                 "folder": str(self.folder), "used": used, "free": free,
                 "vad": bool(self.server.vad_on) if self.server is not None else None,
+                "timing": self.timing(), "engine_info": dict(self.engine_info), "bench": dict(self.bench),
+                "older": bool(self.engine_info.get("cc")) and older_build(self.engine_info),
                 "langs": sorted(([c, n] for c, n in WHISPER_LANGS.items()), key=lambda cn: cn[1]),
             }
         return out

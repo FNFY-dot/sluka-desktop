@@ -86,7 +86,14 @@ def main() -> None:
     if spec.get("gpu_exit") and "-ng" not in flags:
         print("ggml_cuda_init: failed to initialize CUDA: no CUDA-capable device is detected", flush=True)
         sys.exit(int(spec["gpu_exit"]))
+    if "-ng" not in flags and spec.get("card"):
+        print("ggml_cuda_init: found 1 CUDA devices:", flush=True)
+        print(f"  Device 0: {spec['card']}, compute capability {spec.get('cc', '7.5')}, VMM: yes", flush=True)
     print("whisper_init_from_file_with_params_no_state: loading model", flush=True)
+    if "-ng" not in flags and spec.get("card"):
+        print("whisper_backend_init_gpu: using CUDA0 backend", flush=True)
+    else:
+        print("whisper_backend_init_gpu: no GPU found", flush=True)
     time.sleep(float(spec.get("load_seconds") or 0))
     answers = spec.get("answers") or [{"text": ""}]
     count = {"n": 0}

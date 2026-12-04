@@ -96,13 +96,20 @@ DEFAULTS = {
     "audio_model": "general",   # the model listened with: speech.MODELS
     "audio_engine": "auto",     # the speech engine: speech.ENGINE_CHOICES ("auto": the NVIDIA one with an NVIDIA card)
     "audio_lang": "sluka",      # the language listened for: Sluka's own, "auto" (found from what is said), or a code
+    # ... and its line timing (Audio settings): for every PC, quick or slow
+    "audio_pause": "0.9",       # the pause that ends a line, in seconds: speech.PAUSES
+    "audio_longest": "10",      # the longest a line is, in seconds: speech.LONGEST
+    "audio_window": "line",     # the window a line is heard in: its own length, or Whisper's whole 30 seconds
+    "audio_join": True,         # a piece said just after a line that did not end a sentence: joined to it
+    "audio_behind": "20",       # how late a line may still be shown, in seconds: speech.BEHIND
 }
 #: The screen's settings that are one of a few.
 OCR_CHOICES = {"ocr_engine": ocrtext.READERS, "ocr_mode": ocrtext.MODES, "ocr_vertical": ocrtext.DIRECTIONS,
                "ocr_capture": ocrtext.CAPTURES, "vision_engine": vision.READERS, "vision_capture": vision.CAPTURES}
 #: Audio subtitles' settings that are one of a few.
 AUDIO_CHOICES = {"audio_model": speech.MODELS, "audio_engine": speech.ENGINE_CHOICES,
-                 "audio_lang": ("sluka", "auto", *speech.WHISPER_LANGS)}
+                 "audio_lang": ("sluka", "auto", *speech.WHISPER_LANGS), "audio_pause": speech.PAUSES,
+                 "audio_longest": speech.LONGEST, "audio_window": speech.WINDOWS, "audio_behind": speech.BEHIND}
 LANG_TAG = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$")
 FLUSH_CHOICES = (50, 100, 200, 300, 500, 800, 1200, 2000)
 #: The code pages the menu offers, as LunaTranslator offers them (0: as each hook finds it).
@@ -1652,6 +1659,8 @@ class GameText:
             return self.audio.pick(float(args.get("seconds") or speech.PICK_SECONDS))
         if name == "cancel-pick":
             return self.audio.cancel_pick()
+        if name == "test":
+            return self.audio.test()
         return None
 
     def _set_auto(self, on: bool) -> dict:
