@@ -59,7 +59,9 @@ LOG_LINES_MOST = 200
 #: A line longer than this is not a message.
 LINE_MOST = 32 * 1024 * 1024
 #: What a page in Anki may ask of the host.
-REMOTE_CALLS = ("storage", "log")
+REMOTE_CALLS = ("storage", "log", "moment")
+#: What a page in Anki may say happened (Sluka social's secret milestones; the app's clock judges the hours).
+ANKI_MOMENTS = ("anki-lookup", "learn")
 #: Anki as a Flatpak: the one folder of its sandbox this app sees too.
 FLATPAKS = ("net.ankiweb.Anki",)
 #: What the add-on and this bridge say to each other, counted up when it changes shape.
@@ -413,12 +415,22 @@ class AnkiBridge:
             log.log(level, "%s", text)
 
     def _call(self, link: Link, m: dict) -> None:
-        """One question a page in Anki asks of the host: only the store and the log."""
+        """One question a page in Anki asks of the host: only the store, the log, and a moment (Sluka social's secret milestones)."""
         name = str(m.get("name") or "")
         reply = {"t": "reply", "to": str(m.get("client") or ""), "id": m.get("id")}
         body = m.get("body")
         if name not in REMOTE_CALLS or not isinstance(body, dict):
             link.send({**reply, "ok": False, "error": f"{name or 'that'} is not for a page outside the app"})
+            return
+        if name == "moment":
+            social = getattr(self.host, "social", None)
+            what = str(body.get("name") or "")
+            if social is not None and what in ANKI_MOMENTS:
+                try:
+                    social.moment(what)
+                except Exception:  # a secret milestone not noticed: nothing else is lost
+                    log.exception("a moment from Anki was not taken")
+            link.send({**reply, "ok": True, "data": {"ok": True}})
             return
         try:
             req = Request(method="POST", path=f"/__sluka__/api/{name}")

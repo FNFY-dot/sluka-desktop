@@ -276,7 +276,7 @@ def test_lines_skipped_through_count_for_almost_nothing(page):
           T.advance(100);
         }
         await P.gone('bar');
-        return { day: T.today('ja'), samples: T.store['sluka-desktop:linePace'] || null };
+        return { day: T.today('ja'), samples: T.store['sluka-desktop:linePace2'] || null };
     """)
     assert (got["day"].get("read") or 0) <= 2, got
     assert got["samples"] is None
@@ -309,6 +309,8 @@ def test_only_the_languages_own_writing_counts_and_count_words_read_is_obeyed(pa
 
 def test_the_pace_is_learned_from_how_fast_the_lines_go(page):
     got = run(page, BAR + """
+        // The pace 0.17.0 to 0.17.5 learned, the Audio tab's speech in it: forgotten.
+        T.store['sluka-desktop:linePace'] = { ja: [2000, 2000, 2000, 2000, 2000] };
         const P = T.make();
         const line = (i) => {
           // Forty letters, twenty words of two, none like another line's.
@@ -323,7 +325,8 @@ def test_the_pace_is_learned_from_how_fast_the_lines_go(page):
           paces.push(P.peek().readers[0].pace);
         }
         await P.gone('bar');
-        return { paces, samples: T.store['sluka-desktop:linePace'], pages: T.store[T.KEY.readPace] || null };
+        return { paces, samples: T.store['sluka-desktop:linePace2'], pages: T.store[T.KEY.readPace] || null,
+                 old: T.store['sluka-desktop:linePace'] || null };
     """)
     # Forty letters every six seconds is 400 a minute: three measurements, and the pace is that with Sluka's margin.
     assert got["samples"]["ja"][:3] == [400, 400, 400], got["samples"]
@@ -331,6 +334,7 @@ def test_the_pace_is_learned_from_how_fast_the_lines_go(page):
     assert got["paces"][-1] == pytest.approx(460)
     # The pages' own measurements are left as they were.
     assert got["pages"] is None
+    assert got["old"] is None
 
 
 def test_a_line_typed_out_or_read_again_a_little_differently_is_one_line(page):

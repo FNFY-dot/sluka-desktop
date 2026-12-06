@@ -366,6 +366,7 @@ function renderLine() {
   });
   if (done < text.length) cc.append(text.slice(done));
   markWords();
+  markKara();
 }
 
 const wordEl = (i) => (i == null ? null : cc.querySelector(`.w[data-i="${i}"]`));
@@ -376,7 +377,7 @@ function markWords() {
   wordEl(pinned)?.classList.add('pin');
 }
 
-function newLine(text, lang) {
+function newLine(text, lang, heard = false) {
   text = String(text ?? '').replace(/\r\n?/g, '\n');
   if (typeof lang === 'string' && lang !== subLang) {
     // Text in another of the languages you learn: the engine is told, as mpv tells it of another subtitle track.
@@ -389,13 +390,188 @@ function newLine(text, lang) {
   pinned = null;
   entry = null;
   hideCard();
-  line = text.trim() ? { id: ++seq, text, toks: null, rtl: false } : null;
+  // A line heard (the Audio tab's): listened to, not read -- the engine counts no reading for it.
+  line = text.trim() ? { id: ++seq, text, toks: null, rtl: false, heard: !!heard } : null;
   renderLine();
   layout();
   report();
-  if (line && app.ready) send({ t: 'line', id: line.id, text });
+  if (line && app.ready) send({ t: 'line', id: line.id, text, ...(line.heard ? { heard: true } : {}) });
   // Nothing on the bar now: no more of the last line is being read (counted on Sluka's Home page by the engine).
   else if (!line && app.ready) send({ t: 'shown', on: false });
+}
+
+// ------------------------------------------------------------ karaoke (karaoke.py): the words lit as the voice says them
+
+/** Each beat the app hears in the game's voice is a syllable (a mora, in Japanese): it lights the next one of the
+ *  line's words, live.  A pause after most of a phrase (、。) sets the light on the next phrase, putting right a beat
+ *  missed or one too many; and how many beats a game's lines took against how many syllables they have tunes the pace
+ *  for its next lines (kept in this page's storage, per game). */
+const SMALL_KANA = new Set([...'ぁぃぅぇぉゃゅょゎゕゖァィゥェォャュョヮヵヶ']);
+const PHRASE_BREAK = /[、。！？!?,.…‥;:；：「」『』（）()\n—―・]/;
+const PACE_KEY = 'sluka-desktop-karaoke-pace';
+let paces = {};
+try {
+  paces = JSON.parse(localStorage.getItem(PACE_KEY) || '{}') || {};
+} catch {
+  paces = {};
+}
+/** The line before, its beats and syllables kept for the pace -- tuned now, or once the speech model has checked it. */
+let karaLast = null;
+const karaWaiting = new Map();
+
+function moraeOf(text, reading) {
+  const said = reading || text;
+  let n = 0;
+  let han = 0;
+  for (const ch of said) {
+    if (SMALL_KANA.has(ch)) continue;
+    if (/[\u3040-\u30ff]/.test(ch)) n += 1;
+    else if (/\p{Script=Han}/u.test(ch)) han += 1;
+    else if (/[\uac00-\ud7a3]/.test(ch)) n += 1;
+  }
+  // A kanji with no reading given: about one and two-thirds morae in Japanese, one syllable in Chinese.
+  n += han * (app.lang === 'ja' || /[\u3040-\u30ff]/.test(said) ? 1.7 : 1);
+  const vowels = said.match(/[aeiouyáéíóúàèìòùâêîôûäëïöüåæøœãõąęаеёиоуыэюяαεηιουωάέήίόύώ]+/giu);
+  if (vowels) n += vowels.length;
+  if (!n) {
+    const letters = [...said].filter((ch) => /\p{L}|\p{N}/u.test(ch)).length;
+    n = letters ? Math.max(1, letters / 3) : 0.5;
+  }
+  return n;
+}
+
+function pace(game) {
+  const k = Number(paces[game || '']);
+  return Number.isFinite(k) && k > 0 ? k : 1;
+}
+
+function tunePace(game, morae, beats) {
+  if (beats < 4 || morae < 4) return;
+  const ratio = clamp(morae / beats, 0.55, 1.8);
+  paces[game || ''] = Math.round((pace(game) * 0.75 + ratio * 0.25) * 1000) / 1000;
+  try {
+    localStorage.setItem(PACE_KEY, JSON.stringify(paces));
+  } catch {
+    /* kept for this run */
+  }
+}
+
+/** The line's words as karaoke steps through them: each with its syllables, in phrases. */
+function karaUnits() {
+  if (!line || !Array.isArray(line.toks)) return null;
+  if (line.karaUnits && line.karaUnits.rds === line.rds) return line.karaUnits;
+  const text = line.text;
+  const units = [];
+  const phrases = [];
+  let total = 0;
+  let cur = null;
+  let prevTo = 0;
+  line.toks.forEach((tok, k) => {
+    if (tok.from === undefined) return;
+    if (!cur || PHRASE_BREAK.test(text.slice(prevTo, tok.from))) {
+      cur = { start: total, morae: 0 };
+      phrases.push(cur);
+    }
+    const reading = Array.isArray(line.rds) ? line.rds[k] : '';
+    const w = moraeOf(text.slice(tok.from, tok.to), reading);
+    units.push({ i: k + 1, from: total, to: total + w });
+    total += w;
+    cur.morae += w;
+    prevTo = tok.to;
+  });
+  line.karaUnits = { units, phrases, total, rds: line.rds };
+  return line.karaUnits;
+}
+
+function karaStep(K) {
+  const U = karaUnits();
+  if (!U || !U.total) return;
+  K.total = U.total;
+  const k = pace(K.game);
+  let ph = U.phrases[K.pi];
+  let prog = (K.beats - K.pb) * k;
+  // Said on without a pause: into the next phrase.
+  while (ph && prog > ph.morae * 1.35 && K.pi < U.phrases.length - 1) {
+    K.pb += ph.morae / k;
+    K.pi += 1;
+    ph = U.phrases[K.pi];
+    prog = (K.beats - K.pb) * k;
+  }
+  // A pause after most of a phrase: the light set on the next one.
+  if (K.pauses > K.seenPauses && ph && prog >= ph.morae * 0.45 && K.pi < U.phrases.length - 1) {
+    K.pi += 1;
+    K.pb = K.beats;
+    ph = U.phrases[K.pi];
+    prog = 0;
+  }
+  K.seenPauses = K.pauses;
+  let pos = ph ? ph.start + Math.min(prog, ph.morae) : U.total;
+  if (K.rest && pos >= U.total * 0.6) pos = U.total;  // said, all of it
+  K.pos = Math.max(K.pos, pos);
+}
+
+function markKara() {
+  for (const w of cc.querySelectorAll('.w.k-done, .w.k-now')) w.classList.remove('k-done', 'k-now');
+  const K = line && line.kara;
+  if (!K || !K.beats) return;
+  const U = karaUnits();
+  if (!U) return;
+  karaStep(K);
+  for (const u of U.units) {
+    const w = wordEl(u.i);
+    if (!w) continue;
+    if (u.to <= K.pos + 1e-6) w.classList.add('k-done');
+    else if (u.from < K.pos || (Math.abs(u.from - K.pos) < 1e-6 && K.on)) w.classList.add('k-now');
+  }
+}
+
+function settleKara(K) {
+  // The line before: its pace tuned, now or once checked.
+  if (!K || !K.total || K.beats < 4 || K.pos < K.total * 0.6) return;
+  if (K.checks) karaWaiting.set(K.n, { game: K.game, morae: K.total, beats: K.beats, at: Date.now() });
+  else tunePace(K.game, K.total, K.beats);
+}
+
+function onKara(m) {
+  if (typeof m.reset === 'string') {
+    // Its pace started again (the side panel's karaoke menu): one game's, or every game's.
+    if (m.reset) delete paces[m.reset];
+    else paces = {};
+    try {
+      localStorage.setItem(PACE_KEY, JSON.stringify(paces));
+    } catch {
+      /* kept for this run */
+    }
+    return;
+  }
+  if (Number.isFinite(m.check)) {
+    const waiting = karaWaiting.get(m.n);
+    karaWaiting.delete(m.n);
+    // Said as shown (the speech model hears it so): the line tunes the pace; said otherwise, it does not.
+    if (waiting && m.check >= 0.35) tunePace(waiting.game, waiting.morae, waiting.beats);
+    else if (!waiting && line && line.kara && line.kara.n === m.n) line.kara.check = m.check;
+    return;
+  }
+  if (!line) return;
+  if (typeof m.text === 'string') {
+    if (m.text.trim() !== line.text.trim()) return;
+    if (karaLast && karaLast !== line.kara) settleKara(karaLast);
+    line.kara = { n: m.n, game: String(m.game || ''), checks: !!m.checks, beats: 0, pauses: 0, on: false, rest: false,
+      pi: 0, pb: 0, pos: 0, seenPauses: 0, total: 0, check: null };
+    karaLast = line.kara;
+    for (const [n, w] of karaWaiting) if (Date.now() - w.at > 120000) karaWaiting.delete(n);
+  }
+  const K = line.kara;
+  if (!K || m.n !== K.n) return;
+  for (const key of ['beats', 'pauses']) if (Number.isFinite(m[key])) K[key] = m[key];
+  for (const key of ['on', 'rest']) if (typeof m[key] === 'boolean') K[key] = m[key];
+  markKara();
+}
+
+function onReadings(m) {
+  if (!line || m.id !== line.id || !Array.isArray(m.rds)) return;
+  line.rds = m.rds.map((r) => String(r || ''));
+  markKara();
 }
 
 // ------------------------------------------------------------ a word pointed at, clicked, graded
@@ -1381,11 +1557,11 @@ function onReady(m) {
   entry = null;
   hideCard();
   // The line on screen asked for again, under the new language or colours.
-  if (line) line = { id: ++seq, text: line.text, toks: null, rtl: false };
+  if (line) line = { id: ++seq, text: line.text, toks: null, rtl: false, heard: line.heard };
   renderLine();
   layout();
   report();
-  if (line) send({ t: 'line', id: line.id, text: line.text });
+  if (line) send({ t: 'line', id: line.id, text: line.text, ...(line.heard ? { heard: true } : {}) });
   if (!was && !m.quiet) showToast(`Sluka: ${app.langName || 'connected'}`, 2);
 }
 
@@ -1439,6 +1615,7 @@ function fromEngine(m) {
   if (m.t === 'hello') hello();
   else if (m.t === 'ready') onReady(m);
   else if (m.t === 'tokens') onTokens(m);
+  else if (m.t === 'readings') onReadings(m);
   else if (m.t === 'entry') onEntry(m);
   else if (m.t === 'status') onStatus(m);
   else if (m.t === 'anki') onAnki(m);
@@ -1495,7 +1672,9 @@ function fromApp(m) {
     layout();
     report(true);
   } else if (m.t === 'text') {
-    newLine(m.text, m.lang);
+    newLine(m.text, m.lang, m.heard === true);
+  } else if (m.t === 'kara') {
+    onKara(m);
   } else if (m.t === 'engine') {
     fromEngine(m.msg);
   }

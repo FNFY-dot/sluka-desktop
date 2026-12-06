@@ -1,4 +1,4 @@
-Sluka Desktop 0.17.1 for Windows
+Sluka Desktop 0.21.0 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -8,580 +8,53 @@ and its subtitle box floating over any other program -- with the text of
 the game you are playing in it.
 It is the app made for Tails, with Windows' ways in place of Linux's.
 
-New in 0.17.1:
+No browser is needed: the windows are the app's own -- its title, its
+icon, its button in the taskbar -- with Windows' own web view inside them
+(WebView2, the engine of Edge, which comes with Windows apart from the
+Edge browser).  One more page that is never shown holds Sluka's
+background worker.
 
-- Audio subtitles keep up, on quick PCs and slow ones.  Whisper hears in
-  windows of 30 seconds, so a 3-second line cost as much as 30 seconds of
-  speech; each line is now heard in a window its own length (and a second
-  more): many times quicker.  On a GTX 1660, a line that took 8 seconds
-  takes about 1.  A quick graphics card can keep Whisper's whole window,
-  its most accurate (Audio settings, "Each line is heard").
-- Line timing, in Audio settings: the pause that ends a line (0.45 to
-  1.5 s; 0.9 s now, so that a sentence said with breaths in it stays
-  one line), the longest line (6, 10 or 15 s), and how late a line may
-  still be shown.  A piece said right after a line that did not end a
-  sentence (。！？) is joined to it on the bar ("Join the pieces of a
-  sentence"), its Anki card taking the sound of both.  Pieces waiting
-  for a slow engine are heard together, in one go, instead of skipped.
-- "Test my PC" (the Audio tab): whisper.cpp's own benchmark, run with
-  the engine and model chosen -- how long a line takes here, in its own
-  window and in the whole one, and which keeps up, set at a click.  It
-  also says where whisper.cpp's NVIDIA engine was built for older cards
-  than yours (its official build is for 2014's: newer ones run it, more
-  slowly than they could).
-- The listening card says the card the engine really runs on ("on the
-  NVIDIA card (GeForce GTX 1660)"), or that the NVIDIA engine found
-  none it can use, and why.
-- Everything else is as in 0.17.0 (the add-on only says 0.17.1).
+New in 0.21.0:
 
-New in 0.17.0:
+- The side panel holds Game text, Floating subtitles and Karaoke, with
+  Sluka's own icon and "Learn while you play" above them, and Sluka's
+  terms at its foot.
+- Sluka game & social -- levels and prestige, achievements and
+  milestones (secret ones too), profiles with frames and banners,
+  groups, the level ranking, a secret rival, reports and moderation --
+  is built, but hidden until Sluka social is released.  Nothing of it
+  shows meanwhile, and nothing is sent (section 7b).
+- 0.21.0 gathers everything since 0.20.0; earlier versions in short
+  below.
 
-- Audio subtitles: a tab of its own in the game text menu, Audio, beside
-  Clipboard.  Sluka listens to the game's own sound -- that program's
-  alone, as its Anki cards take it -- and writes down what its characters
-  say, as lines for the floating subtitles: for games whose lines are
-  spoken but not written, or written too quickly to read.  Offline, on
-  this computer: nothing of the sound is written to disk or sent anywhere.
-  Each line's Anki card takes its very sound.
-- Nothing for it comes with Sluka Desktop, and nothing is downloaded until
-  you ask, in the tab: a speech engine (whisper.cpp, MIT: 4 MB for any PC,
-  or 460 MB for NVIDIA graphics cards) and a model -- General (OpenAI's
-  Whisper large-v3-turbo, 574 MB, every language Sluka has: the default),
-  Small (190 MB), Base (60 MB) or Tiny (32 MB) for weaker PCs, and, where
-  Japanese is one of your languages in Sluka, Japanese (Kotoba-Whisper
-  v2.0, 538 MB, Apache 2.0).  Each comes from its publisher's own page
-  (GitHub, Hugging Face); is checked against the checksum its publisher
-  gives before it is used; goes on from where it stopped when the
-  connection breaks (or you stop it, or close the app); and is taken away
-  by Remove, all of it by Remove everything -- and by uninstalling Sluka
-  Desktop, even with your data kept.  What each needs is said in the tab
-  before anything is downloaded, and in section 7.
-- Windows only (10, version 2004, or later), as the game's sound is.
-- Everything else is as in 0.16.5 (the add-on only says 0.17.0).
+Earlier versions, in short:
 
-New in 0.16.5:
-
-- Sluka mode, for a game played with the controller: the floating
-  subtitles take the controller's presses only while it is on.  View and
-  Menu (Select and Start) pressed together switch it on and off, and the
-  bar shows a "🎮 Sluka mode" badge while it is on.  The game still sees
-  the presses: switch it on where the game waits (a dialogue box, its own
-  pause), and off to play.  mpv is not affected: it always takes them.
-  ([controller] bar = yes: always, without the switch -- for a second
-  controller of Sluka's own.)
-- The log says where each press went: "controller: right -> the floating
-  subtitles", or "-> nowhere (Sluka mode is off ...)", "(one of Sluka's
-  own windows is in front)" and so on.
-- A hook's text is cleaned up in two more ways (the game text menu's
-  "Letters sent more than once", as before): a line the game types out
-  letter by letter, each step sent again whole and run together
-  (ななるなるほなるほど: なるほど), and letters sent twice or more with a
-  punctuation mark or two sent once among them (ななるるほほどど!).  A line
-  sent up to eight times in one is sent once.  Lines as written are left
-  as they are.
-- Everything else is as in 0.16.4 (the add-on only says 0.16.5).
-
-New in 0.16.4:
-
-- The Screen tab can show Sluka in screenshots and recordings (for a
-  stream) while it reads the screen: "Show Sluka in screenshots and
-  recordings" in its Reading settings.  Off, as before, Sluka's windows
-  are left out of them while the screen is read.  On, keep them off the
-  box, or their words are read back.
-- The Screen tab has Sluka Vision's two keys: pause the game (Alt+P, its
-  box read as it stands -- a cutscene's line that goes by too fast stays
-  on the screen to be read) and freeze the line (Alt+F: the box read now,
-  and that line kept on the floating subtitles while the game goes on).
-  The same key again lets go.
-- Everything else is as in 0.16.3 (the add-on only says 0.16.4).
-
-New in 0.16.3:
-
-- A game controller in mpv, and on the floating subtitles over a game,
-  as on SlukaCC's video in a browser.  ✅ Tested with an 8BitDo Ultimate
-  2 (X-input mode), in mpv and over a Steam game.
-- Its buttons are Sluka Desktop's own layout, "mpv and the bar", a tab of
-  its own in Settings → Game controller beside Sluka's three: SlukaCC's
-  layout for videos, with what mpv and a game have no part in put to
-  use -- the top button opens the word's panel, LT cycles the level (New,
-  1-4, Known, Ignored), RT makes the Anki card, View (Select) asks the AI
-  check, LB tapped pauses at each line's end.  Changed there, it is kept
-  by the app, apart from Sluka's settings: an update of the extension
-  leaves it as it is, and Sluka's sync never takes it to the browser.
-  Section 4 has the whole layout.
-- Settings → Game controller names the buttons as the controller prints
-  them: Xbox's (the app's default: A at the bottom, B on the right),
-  Nintendo's (Sluka's own: A on the right, B at the bottom, as an 8BitDo
-  prints them) or PlayStation's.  Which button does what is unchanged: a
-  button is the one at that place, whatever its letter.
-- An mpv player gets the presses while its window is in front; the
-  floating subtitles while they show a line and a game (or any other
-  program) is in front.  Sluka's own windows read a controller
-  themselves, as before, and Sluka Vision is left to Steam Input and the
-  like.  The game sees the presses too: a second controller can be
-  Sluka's alone ([controller] pad = 2, section 8).
-- Everything else is as in 0.16.2 (the add-on only says 0.16.3).
-
-New in 0.16.2:
-
-- "Sync with this device", and Import in "Import words and progress",
-  with a large backup -- many words, or long Anki and reading histories
-  -- no longer stop at "Could not restore: Sluka Desktop's host did not
-  answer (storage): Failed to fetch".  Sluka writes such a backup into
-  its store in one go, of more than 8 MB, and the app answered that
-  without reading it; it reads it whole now, as any smaller one.
-- Everything else is as in 0.16.1 (the add-on only says 0.16.2).
-
-New in 0.16.1:
-
-- Syncing through Google Drive, or any folder kept in step (OneDrive,
-  Dropbox, Syncthing, a USB stick), now works as in Chrome: Settings →
-  Sync & backup → "Choose a folder" opens Windows' own folder window, and
-  the folder chosen -- G:\My Drive\Sluka, say -- stays Sluka's after the
-  app is closed and started again.  Sluka writes this computer's backup
-  there by itself every few minutes and reads the other devices' from it,
-  and the steps of "Sync through Google Drive" can be followed as they
-  are written.  Before, the app had no folder to offer: it wrote its
-  backup only into data\Downloads\Sluka, about once a day, where no other
-  device could see it, the Google Drive steps' "Choose the folder" failed,
-  and the other devices' backups came in only by "Read from a folder…",
-  picked anew each time.  A backup set up that old way keeps going until
-  "Choose a folder instead" is pressed (section 3).
-- Everything else is as in 0.16.0 (the add-on only says 0.16.1).
-
-New in 0.16.0:
-
-- Your own dictionaries in the word panel of the floating subtitles, of
-  Sluka Vision and of mpv: the ones added in Settings → Dictionary →
-  "Your own dictionaries" (Yomitan dictionaries and tables), drawn as
-  the extension's own panel draws them, each under its name -- instead
-  of Sluka's meanings, under them or above them, as Settings says there
-  (section 5).
-- More kinds of dictionary for that card, for learners of every
-  language: in the app, its "Add a dictionary…" also takes StarDict
-  dictionaries (GoldenDict's), ABBYY Lingvo's .dsl files, JMdict,
-  CC-CEDICT, CC-Canto, Folkets lexikon and kaikki.org's Wiktionary
-  files -- plain, gzipped, or in a .zip or a .tar -- each made into a
-  Yomitan dictionary on this computer first, then added by the
-  extension as any of its own (section 5).
-- The AI check's ✦ in the word panel, as in the extension's: where the
-  dictionary has the word, a key in the head; where nothing has it, a
-  button in the meanings.  Pressed, or F (Settings → Keyboard), it sends
-  the word and its sentence to the AI that Settings → AI check sets up,
-  and your own request there (Advanced → "Your own request": what the
-  word means here, how its sentence changes it, ...) is answered under
-  "Your question" -- with nothing to type.  It is there only where
-  Settings → AI check is on (section 5).
-- Sluka Vision's Alt+P or Alt+F pressed again and again quickly: the
-  last press decides, whatever order the screen reader's answers come
-  in (before, one could be lost, and the game left the other way).  The
-  same key again before the picture has come lets it go, as it does
-  once it has.
-- Everything else is as in 0.15.0 (the add-on only says 0.16.0).
-
-New in 0.15.0:
-
-- Sluka Vision stops the game where it is, to read it at leisure -- two
-  ways, each with its own key, for each game the one that suits it
-  (section 7, Sluka Vision).  Alt+P pauses the game itself: its picture,
-  its sound, its cutscene and its timers stop, and its picture, taken
-  the moment before, is laid over its window with the words on it.
-  Alt+F only freezes the picture: the game goes on behind it, for a game
-  that should not be paused.  Either key again lets go; the other key
-  while one is on switches to it, the picture kept as it is.
-- Everything else is as in 0.14.2 (the add-on only says 0.15.0).
-
-New in 0.14.2:
-
-- The word panel of the floating subtitles, of Sluka Vision and of mpv
-  has the extension's speaker, in the head's top left corner with the
-  word beside it: a click (or V, Settings → Keyboard) says the word, and
-  it is lit while it is said.  The voices are the extension's, in the
-  order Settings → Voice puts them -- your cloud voice, your own Piper
-  voice, the recordings where you have installed them -- and where no
-  cloud voice is set up, Google Translate's voice stands in for one:
-  every language Sluka has can be heard, online, with nothing to
-  download (the extension's own translation box speaks with the same
-  voice).  A cloud voice that fails (its quota, say) has Google's answer
-  before the computer's own voice.  Settings → Voice → "Say a word when
-  you open it" says it on the click, as on a page (in mpv, while the
-  video is paused).
-- Everything else is as in 0.14.1 (the add-on only says 0.14.2).
-
-New in 0.14.1:
-
-- Every window of Sluka's has a black title bar, as Setup's has, whatever
-  Windows' own colours (before, only with Windows set to dark mode).
-- Everything else is as in 0.14.0 (the add-on only says 0.14.1).
-
-New in 0.14.0:
-
-- The word panel of the floating subtitles, of Sluka Vision and of mpv
-  has the head's keys of the extension's own panel, with its marks, left
-  of the cross: Translate, Look up and Anki (moved there from beside the
-  cross, where 0.13.0 put it alone).
-- Translate: the word put into Google Translate, as the extension's
-  Translate key puts it, and its translation shown in the panel, under
-  the word (without the box for a meaning of your own).
-- Look up: the menu of your dictionary sites for the language, as
-  Settings lists them, each opened in a small window of Sluka's own --
-  not your browser, and with web data of its own, apart from the app's.
-  Beside a site whose dictionary its makers publish for anyone to use,
-  the same dictionary offline: Wiktionary (every language), JMdict
-  (Jisho's, Japanese), CC-CEDICT (MDBG's, Chinese), CC-Canto (Cantonese)
-  and Folkets lexikon (Swedish).  Its first click offers to install
-  it -- how large it is, then downloaded from its makers' own site --
-  and from then on it is read offline, in a small window of its own
-  (section 5).
-- Everything else is as in 0.13.0 (the add-on only says 0.14.0).
-
-New in 0.13.0:
-
-- Anki cards from games and films: the word panel of the floating
-  subtitles, of Sluka Vision and of mpv has Sluka's Anki key, as a page's
-  panel has it -- a click on it, or its key (Settings → Keys, P unless set
-  otherwise), adds the word to Anki with the sentence it stands in, and
-  once it is there opens its card in Anki.  The card is the extension's
-  own, made as Settings → Anki says: your note type, your decks, and what
-  its Media settings put on it.
-- From a game (the floating subtitles with the game hooked, or Sluka
-  Vision): the line's sound and a picture of the game.  While the game is
-  hooked, or its window is the one Sluka Vision reads, Sluka keeps the
-  last minute of that game's own sound -- that program's alone, not your
-  music or a call (Windows 10 version 2004 or later) -- in memory only, and
-  a word's clip is cut from it: from a little before its line came to
-  where its voice stops, or where the next line came.  "With the sentence
-  before and after" takes the lines either side into the sentence and the
-  clip.  Where the video is chosen, a game's card gets the picture
-  instead, as the extension does where a video cannot be made.
-- From mpv: the subtitle line's sound, read out of the file itself as
-  Sluka's videos page reads a video file of yours, and the frame on
-  screen -- and the video itself, where it is chosen.
-- A word graded in mpv, the floating subtitles or Sluka Vision is told to
-  Anki as a grade on a page is: where Settings → Anki sends words by
-  themselves, with the sentence it was graded in.
-- Everything else is as in 0.12.5 (the add-on only says 0.13.0).
-
-New in 0.12.5:
-
-- Sluka Vision, and the Screen tab, reading the game's own window ("What
-  is read", for Sluka in your screenshots and recordings): a game whose
-  window kept giving Sluka an old picture -- Ace Attorney, its title
-  menu, however often it was read again -- is read as it is.  Such a
-  window is now taken as Windows itself draws it, wherever the quicker
-  way gives a picture that is not what the game shows: Sluka's words
-  still show in screenshots and recordings.  Where even Windows' own
-  picture of it stands still while the game goes on, Sluka reads what
-  the screen shows there instead, and says so in a message of its own,
-  once a game: Sluka needs that to read the game right, and its words
-  are then left out of screenshots and recordings of that game (section
-  7).
-- Setup's window and its text are a quarter larger, for reading ease
-  (less, on a screen too small for that).
-- The licence agreement, LICENSE.txt, is shorter: Sluka's terms; a
-  paragraph of credit to those whose software Sluka Desktop stands on;
-  no warranty; and the law -- Swedish, as for the Sluka extension, a
-  consumer keeping the mandatory rules of the country where they live,
-  with Allmänna reklamationsnämnden (ARN) for disputes.  The rest --
-  what Sluka Desktop does and sends, its free parts, Microsoft's terms
-  for its runtime files, and file by file whose software is in it -- is
-  in NOTICES.txt (the third-party notices of 0.12.4, under a new name),
-  which Setup shows after the agreement (section 15).
-- Everything else is as in 0.12.4 (the add-on only says 0.12.5).
-
-New in 0.12.4:
-
-- Setup is black, in Sluka's own dark colours: its title bar, its pages,
-  and its buttons and boxes, with Sluka's blue on the main button and on
-  what is ticked.
-- Setup's first page is the licence agreement (LICENSE.txt): read it, and
-  tick "I accept the licence agreement" to go on -- for an update too.
-  Sluka Desktop is used under Sluka's terms (sluka.app/terms); the parts
-  that are free software say so, and the software of others in it is
-  listed, with its licence and where its source code is, in the notices
-  beside it (NOTICES.txt, from 0.12.5) and the LICENSES folder.  "Licences
-  and notices", in each window's menu, opens the agreement; section 15
-  says more.
-- Google Lens asks first: before Sluka Vision (or the Screen tab, where
-  it is set to Google Lens) sends Google its first picture, a message
-  box says what goes where, and asks.  Yes: Google Lens reads, and the
-  question is not put again (About, in the window menu, can have it put
-  again).  No: an offline reader reads instead -- Sluka's own OCR for
-  Sluka Vision -- and is chosen in its place.  Until the answer, the
-  offline reader reads: nothing goes to Google before a yes.
-- The Snipping Tool's OCR is no longer one of the readers: it was copied
-  out of Windows 11's Snipping Tool app, which Microsoft has not licensed
-  for other programs to do.  Where it was chosen, the Screen tab reads
-  with "Auto" and Sluka Vision with Sluka's own OCR, and the copies that
-  earlier versions made (data\ocr\SnippingTool) are taken away.
-- Sluka's own OCR turns off the trace events that Microsoft's ONNX
-  Runtime keeps for Microsoft (through Windows' diagnostic data).
-- A font whose own licence forbids changed copies -- the fonts Microsoft
-  supplies with Windows -- is no longer copied for mpv at another weight
-  (section 4): mpv draws it as it is.  Noto's, among them those Windows 11
-  brings for Japanese, are copied as before.
-- Setup in a terminal (--headless) installs and updates only with
-  --accept-license, once its agreement has been read with
-  --headless license.
-- Everything else is as in 0.12.3 (the add-on only says 0.12.4).
-
-New in 0.12.3:
-
-- What you read and hear with the desktop's tools now counts on Sluka's
-  Home page -- Today's Reading and Listening, and the days, goals and
-  streaks behind them -- by the rules Sluka's own pages count by:
-  - mpv: Listening, as Sluka's Your videos page counts a film: while it
-    plays with its sound on, never more than the real time that passed,
-    and only for a film Sluka can tell is in a language you learn -- its
-    audio or subtitle track is marked with one, or its subtitles or its
-    title are written in one (until something says so, its time is held,
-    and counted once something does).  Each film gets its row in the
-    Listening tab (Progress > Listening), as a "Local video".  A subtitle
-    line half of which has played counts as subtitle words, as SlukaCC
-    counts one; those go into Reading where Settings > Reading > "Words in
-    subtitles count as words read" is on.  Two films playing at once count
-    once.
-  - The floating subtitles (the Game, Screen and Clipboard tabs, and text
-    other programs send) and Sluka Vision: Reading, as a page's words are
-    counted -- at your own pace, for as long as the text is up and you are
-    there, never more than its own words, and a line seen again on the
-    same day once.  Your pace is learned from how fast you go through the
-    lines (apart from your pace on pages, which is left as it was); until
-    then it starts on the low side, as on pages.  Only words in the
-    language's own writing count: an English menu over a Japanese game is
-    no Japanese read.  With Settings > Reading > "Count words read" set to
-    Sluka's own reader and books, none of it counts.
-  - A game -- the Game or Screen tab, or Sluka Vision, reading it: half of
-    the time it is played counts as Listening, a game's sound being voices
-    and music both.  Played is: the game is the window in front (the
-    floating subtitles or Sluka Vision's words over it change nothing),
-    you pressed a key, used the mouse or a game controller, or the game
-    gave new text, in the last five minutes, and its text is in a language
-    you learn (some of it was read in the last half hour).  The Clipboard
-    tab counts as Reading only: what is copied can come from any program.
-- mpv: the script tells the app how far the film has played -- once a
-  second while it plays, and at each pause, seek, end and change of sound.
-  An mpv opened before the update counts nothing until it is opened again.
-  The app's log has a line for each film: how many minutes counted, or why
-  they did not (never the film's name).
-- Everything else is as in 0.12.2 (the add-on only says 0.12.3).
-
-New in 0.12.2:
-
-- Sluka in your screenshots and recordings (OBS, the Snipping Tool,
-  Discord), to share: choose "The game's own window" as what is read --
-  in Sluka Vision settings ("What Sluka Vision reads"), and in the Screen
-  tab's Reading settings ("What is read").  Sluka then reads the game's
-  own picture, under its words, and no longer has to leave its windows out
-  of pictures of the screen: Sluka Vision's words, cards and panels, the
-  floating subtitles and the menu all show in them.  Where a game's own
-  window cannot be read as it shows (it gives no picture of itself, or
-  Windows enlarges it for a 125 % or 150 % screen), what the screen shows
-  is read there instead, and Sluka's windows are left out of pictures for
-  that game meanwhile -- the menu says so.  Read off the screen, as it
-  comes, nothing changes: Sluka is left out of screenshots and recordings
-  then, so that it never reads its own words back.  In the Game and
-  Clipboard tabs, the floating subtitles were and are always in them.
-- When a tab that reads the screen is left, every window of Sluka's that
-  shows is put back in pictures of the screen, whatever was left out
-  before.
-- Everything else is as in 0.12.1 (the add-on only says 0.12.2).
-
-New in 0.12.1:
-
-- A word's own level in a panel, clicked again, puts the word back to New,
-  as on Sluka's pages ("Back to new" on its button) -- in Sluka Vision and
-  in the floating subtitles.  A double-click on a level does not undo
-  itself.
-- Sluka Vision: while a word's panel is open over the game, Sluka's own
-  keys grade it -- 1 to 4, K known, X ignore, 0 back to New, as Sluka is
-  set -- and Esc closes it.  The game has those keys back the moment the
-  panel closes, or when another window (Sluka's own too) comes in front.
-- Sluka Vision: text on a moving or glowing button keeps its words and its
-  card.  A line's words now go once what changed under them has stood
-  still a moment (the next line of dialogue still goes within half a
-  second), not while it moves, nor where it keeps moving; they come back
-  when what is under them is again as it was read (a button the pointer lit
-  goes dark again).  The word pointed at keeps its card while the pointer
-  is on it, and what changes under it alone -- a button lit by the pointer
-  -- does not have the window read again under the card.
-- The frozen white "Sluka Desktop" window that came up while switching tabs
-  of the game text menu: the Screen and Sluka Vision tabs no longer touch
-  Sluka's never-shown window (its background worker's) when they keep
-  Sluka's windows out of pictures of the screen -- the one thing that
-  touched it -- and if anything ever shows it again, it is hidden again at
-  once (the log says so: "was found on the screen").  Its close button
-  only hides it.
-- 👀: a click on a word in Sluka Vision, the floating subtitles and mpv now
-  counts as a lookup, as a click on Sluka's pages does (once a minute at
-  most), into the same counts -- Anki's, the dashboard's "Most looked up".
-  Sluka Vision's and the floating subtitles' panels show it from the third
-  lookup, as Sluka's do.  (mpv's panel is as it was: its clicks are
-  counted, the number is shown elsewhere.)
-- Sluka Vision: the taskbar is never taken for the game (Alt+S pressed just
-  as the game was gone back to read the taskbar).
-- Everything else is as in 0.12.0 (the add-on only says 0.12.1).
-
-New in 0.12.0:
-
-- Sluka Vision, a new tab of the game text menu (section 7), in place of
-  the Other program tab: the words of a game's whole window read off the
-  screen and laid over the game where they sit, as YomiNinja does -- each
-  word you are learning underlined in its level's colour (beside it, in a
-  column of vertical text), its card when you point at it, its panel and
-  its levels when you click it.  Nothing is written over the game's own
-  letters.  Press Alt+S in the game (YomiNinja's key; change it in the
-  tab): the window in front is read with Google Lens, tilted lines and
-  columns included, furigana left out.  With "Read again by itself" on --
-  as it comes -- the window is read again each time what it shows has
-  changed and settled, and the words of what is gone are put away at
-  once, so that none is left under the wrong text.  Alt+V puts the words
-  away.  The floating subtitles rest meanwhile.
-- The Other program tab is gone (Sluka Vision has its place): the
-  Clipboard tab still takes the lines LunaTranslator or Textractor read
-  (set them to copy each line).
-- Everything else is as in 0.11.0: Setup, the Game, Screen and Clipboard
-  tabs and their keys, the floating subtitles, mpv and Anki (the add-on
-  only says 0.12.0).
-
-New in 0.11.0:
-
-- Sluka-Desktop-Setup-0.11.0.exe: a Windows setup like any other, in place
-  of 0.10.0's setup in a black window.  Double-click it: Welcome, the
-  folder (Browse...), tick boxes for a shortcut on the desktop and Sluka in
-  the Start menu (and Sluka in Anki, where Anki is), your Sluka extension's
-  zip (found in Downloads by itself), a progress bar, and "Start Sluka
-  Desktop now".  Opened again -- from the Start menu ("Sluka Desktop
-  Setup"), or Settings > Apps > Sluka Desktop -- it updates Sluka Desktop or
-  the Sluka extension from a newer zip, changes the shortcuts, or
-  uninstalls it.  It needs no Python to open (Sluka Desktop still runs with
-  Python).  Section 2.
-- The empty white "Sluka Desktop" window that came up with 0.10.0's setup
-  was, by its size, one of the windows Sluka keeps out of sight (its worker
-  page's, or the doctor's try of the web view), shown.  They now stay
-  hidden, whatever asks for them to be shown, and data\logs\sluka-desktop.log
-  says so when something did ("was asked to show itself").
-- Everything else is as in 0.10.0: the screen read and its keys, the Game,
-  Clipboard and Other program tabs, the floating subtitles, mpv and Anki
-  (the add-on only says 0.11.0).
-
-New in 0.10.0:
-
-- Keys for the screen (section 7): set in the Screen tab itself, right
-  under the box -- "Read the box now", "Select the text box", "Read a box
-  once", "Start or stop reading" -- and pressed in the game itself, or in
-  any other program: no going out of the game into Sluka for the
-  buttons.  They are Windows' own hotkeys, so they work in a game in full
-  screen or run as administrator too, and the game does not get the key.
-- A setup in a console window (in 0.11.0 a Windows setup took its place).
-- .\sluka install-menu --no-desktop / --no-start-menu: one of the two
-  shortcuts only.  .\sluka remove-from-pc: what the app put outside its
-  folder taken away (the setup's Uninstall does it).
-- Everything else is as in 0.9.0: the screen read itself, the Game,
-  Clipboard and Other program tabs, the floating subtitles, mpv and Anki
-  (the add-on only says 0.10.0).
-
-New in 0.9.0:
-
-- Screen, a new tab of the game text menu (section 7): the text in a box
-  of a game's window read off the screen (OCR) and put into the floating
-  subtitles -- for a game whose text no hook reads: one in an emulator or
-  a browser, one whose engine LunaHook does not know, a film's subtitles.
-  Drag the box once over where the game writes; it is kept for that game
-  and read again by itself when the game starts again.  Read with one of
-  three readers LunaTranslator 12.1.3.12 has, driven as LunaTranslator
-  drives them:
-    Sluka's own          LunaTranslator's own OCR, with PaddleOCR's
-                         PP-OCRv5 model: offline, in the engine folder
-                         (engine\ocr); Japanese, Chinese and English
-    Windows'             Windows' OCR (Windows 10 and 11): offline, for the
-                         languages Windows has the OCR of
-    Google Lens          online: each picture is sent to Google (Sluka
-                         asks first, the first time)
-  "Auto" takes the first of the two offline ones that works here.
-- Each text read goes on the clipboard too, where asked, as the game's
-  lines do.
-- .\sluka ocr-check: the readers tried, and what each reads in a box you
-  drag; the doctor says which of them can be used here.
-- Everything of 0.8.0 is as it was: the Game, Clipboard and Other program
-  tabs, the floating subtitles, mpv and Anki (the add-on only says 0.9.0).
-
-New in 0.8.0:
-
-- Sluka's own engine for game text (section 7).  It comes with the app, in
-  its engine folder: LunaHook exactly as LunaTranslator 12.1.3.12 ships it,
-  driven exactly as LunaTranslator drives it -- the same calls, in the same
-  order, with the same settings -- in a program of the app's own.  Nothing
-  is downloaded or installed (the "Fetch LunaHook" button is gone), and
-  LunaTranslator is not needed (it can still send its lines through "Other
-  program").  The engine puts each line into the floating subtitles, and
-  on the clipboard too when "Copy each line to the clipboard too" is
-  ticked.
-- A game run as administrator: "Hook as administrator" (Windows asks).
-- "Read Windows' text functions too", for a game whose engine LunaHook
-  does not know; the wait for the rest of a line and the game's code page
-  are LunaHook's own settings now, as in LunaTranslator; the game's engine
-  is named; LunaHook's messages are in English; a game that draws in
-  programs of its own is hooked in all of them.
-- Anki, mpv and the floating subtitles themselves are as in 0.7.0 (the
-  add-on only says 0.8.0 now).
-
-New in 0.7.0:
-
-- Game text (section 7): a menu that puts a game's text into the floating
-  subtitles, as LunaTranslator does.  Choose the game (or click on its
-  window); Sluka's text hooker -- LunaHook, the one inside LunaTranslator
-  -- reads the text out of the game, lists every place text comes through ("text threads") with
-  what each said last, and the one you click goes to the floating
-  subtitles, line by line, tidied as LunaTranslator tidies it.  What you
-  picked is kept for that game, which is hooked again by itself the next
-  time it starts.  The same menu can take the lines from the clipboard
-  instead (LunaTranslator or Textractor set to copy them), or straight from
-  LunaTranslator's network service or Textractor's WebSocket extension.
-- The floating subtitles' button has moved to the bottom left of Sluka's
-  windows, off Sluka's own buttons, with the game text button beside it.
-- Anki, mpv and the floating subtitles themselves are as in 0.6.0 (the
-  add-on only says 0.7.0 now).
-
-New in 0.6.0:
-
-- The floating subtitles (section 6): Sluka's subtitle box in a window of
-  its own that stays over every other -- a game, a visual novel, a film in
-  another player -- showing the text another program gives it, read as
-  Sluka reads a subtitle: words in their colours, the card when you point
-  at one, the panel when you click one, the levels, the keys.
-- mpv looks more like Sluka.  Windows 11's Japanese fonts (Noto Sans JP,
-  Noto Serif JP) are of a kind mpv can only draw at their thinnest, which
-  is why kana and kanji were thin; the app now makes plain copies of them
-  at the weights Sluka uses, in mpv's fonts folder.  mpv reads that folder
-  when it starts, so the first video after the update still has the thin
-  letters (drawn a little bolder meanwhile); the next one has the copies.
-  Also: a subtitle's two lines are joined as Sluka joins them, levels 3 and
-  4 are marked as Sluka marks them, the kana over a headword sit where the
-  app's pages put them, and mpv follows Windows' display scale (125 %,
-  150 %) as the app's windows do.  [mpv] scale still adds to it.
-- Anki: the add-on is 0.6.0 too; restart Anki once after the update.
-
-New in 0.5.1: fixes for mpv and Anki, which 0.4.0 and 0.5.0 on Windows
-could not work with.
-
-- mpv: the script's every message to the app was refused by mpv 0.36
-  ("argument 4 is not a string" in script.log), so the app never heard a
-  player answer.  Fixed in the script (sluka.lua 0.5), which the app writes
-  into mpv's scripts folder at its start.
-- Anki: the add-on, asked by the app who it was, asked Qt for its web
-  profile from the wrong thread, which brought Anki down a few seconds
-  after the app connected -- or before its window ever showed.  Fixed in
-  the add-on (0.5.1).  The app also leaves alone an Anki that is still
-  running the add-on of before, rather than bring it down: restart Anki.
-- .\sluka doctor, with the app running, says whether the players and Ankis
-  the app found actually answer it, not only that the files are in place.
-
-New in 0.5.0: no browser is needed or used.  The windows are the app's own
--- its title, its icon, its button in the taskbar -- with Windows' own web
-view inside them (WebView2, the engine of Edge, which comes with Windows
-apart from the Edge browser: uninstalling Edge leaves it in place).  As on
-Tails, one more page that is never shown holds Sluka's background worker.
+- 0.18-0.20: Sluka game & social's preview, kept on this PC.
+- 0.17: audio subtitles (offline speech recognition of a game's
+  voices); karaoke, lighting a line's words as they are said; the side
+  panel in place of the round buttons; a game's lines translated into
+  a language you learn.
+- 0.16: your own dictionaries (Yomitan, StarDict, DSL, JMdict, ...) in
+  the word panels; the AI check; syncing through any folder (Google
+  Drive, OneDrive, ...); a game controller in mpv and over games, with
+  Sluka mode; the Screen tab's pause and freeze keys.
+- 0.15: Sluka Vision pauses (Alt+P) or freezes (Alt+F) a game to read
+  it at leisure.
+- 0.14: the word panels' Translate, Look up (dictionary sites, and
+  offline dictionaries) and speaker; black title bars.
+- 0.13: Anki cards from games and films, with their sound and picture.
+- 0.12: Sluka Vision, a game's whole window read and its words laid
+  over it; mpv, games and the floating subtitles counted on Sluka's
+  Home page; Sluka in screenshots and recordings; Setup in Sluka's
+  colours, with the licence agreement; Google Lens asks first.
+- 0.11: a Windows Setup to install, update and uninstall.
+- 0.10: the screen reader's keys, pressed in the game.
+- 0.9: the Screen tab, a box of a game's window read off the screen.
+- 0.8: Sluka's own game text engine (LunaHook, as LunaTranslator ships
+  it).
+- 0.7: Game text: a game's text hooked into the floating subtitles.
+- 0.6: the floating subtitles over any program; mpv closer to Sluka.
+- 0.5: the app's own windows, with no browser; mpv and Anki fixed.
 
 Read this first: the Windows side was written and tested on Linux, against
 stand-ins for Windows, its web view, mpv and Anki.  0.5.0's windows have
@@ -619,7 +92,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.17.1.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.21.0.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -673,9 +146,8 @@ text from, say -- nothing is changed, and Setup says to close it and try
 again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
-Coming from 0.17.0, 0.16.5, 0.16.4, 0.16.3, 0.16.2, 0.16.1, 0.16.0, 0.15.0, 0.14.2, 0.14.1, 0.14.0,
-0.13.0, 0.12.5, 0.12.4, 0.12.3, 0.12.2, 0.12.1, 0.12.0 or 0.11.0: the new Setup offers "Update
-Sluka Desktop to 0.17.1" on its page after the licence agreement.  From
+Coming from 0.11.0 or later: the new Setup offers "Update
+Sluka Desktop to 0.21.0" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -735,13 +207,19 @@ backup made in Sluka's Settings.
   Normal size, Play a video in mpv with Sluka..., Open Sluka's data folder,
   and About; and the floating subtitles, on or off, and whether clicks go
   through them.  Ctrl+plus, Ctrl+minus, Ctrl+0 and F5 work as in a browser.
-- Two small round buttons at the bottom left of every window: the first
-  turns the floating subtitles on and off (section 6), the second opens the
-  game text menu (section 7); its dot is green while a game's text is
-  coming in, amber while it waits for one, blue for the clipboard or
-  another program.  If they are in the way of something of Sluka's, drag
-  them elsewhere: they stay there.  [bar] button in config.ini starts them
-  in another corner, or takes them away.
+- A slim handle at the bottom of the left edge of every window slides in
+  the side panel; the handle again, or a click outside it, slides it away.
+  At its bottom: Game text, which opens the game text menu in the panel
+  (section 7), its dot green while a game's text is coming in, amber while
+  it waits for one, blue for the clipboard or another program; Floating
+  subtitles, on and off (section 6); Karaoke, on and off, its ⋯ opening
+  karaoke's menu (section 7); and Sluka game & social, on and off, its
+  features (to come) behind a lock in the panel until it is on.  A menu
+  takes the buttons' place; the arrow at its top left goes back to them
+  (Esc too).  The handle is green while the floating subtitles, karaoke or
+  Sluka game & social are on, as are their buttons, and the panel has a
+  green outline and glow then.
+  [bar] button = none in config.ini takes the handle away.
 - A video in the app's own player can go full screen; Esc comes back.
 - A link to a website opens in your own browser (whichever is your
   default); the app's windows show nothing but Sluka.
@@ -1095,8 +573,8 @@ floating subtitles" in the window menu.
 7. Game text
 ------------
 
-The game text menu -- the second of the round buttons at the bottom left
-of Sluka's window -- says where the lines in the floating subtitles come
+The game text menu -- Game text, in the side panel (the handle at the
+bottom of the left edge of Sluka's window) -- says where the lines in the floating subtitles come
 from, or lays a game's words over the game itself (Sluka Vision).  Its six
 tabs: Game, Screen, Clipboard, Audio, Sluka Vision, Off.
 
@@ -1334,6 +812,53 @@ with the app or when another tab is; if it stops, it is started again.
 Its notes: data\logs\ocrd.log ("What the screen reader says", in the
 menu).
 
+Karaoke (the Game, Screen and Clipboard tabs; Karaoke in the side panel).  Where the game's voice says
+the line shown, its words are lit as they are said, live, on the floating
+subtitles: a line over the words said, a ring around the one being said.
+Nothing is downloaded for it, and no model runs: each syllable said (each
+mora, in Japanese: か, き, ん, っ) is a rise and fall of the voice's
+loudness, a beat Sluka hears in the game's own sound -- that program's
+alone, as its Anki cards take it: the game hooked (Game), the one whose
+box is read (Screen), the one in front (Clipboard) -- from just before the
+line came.  Each beat lights the next of the line's words, by how each is
+read (the engine's readings); the voice pausing holds the light, and at
+the pause after a phrase (、。) it is set on the next phrase, so that a beat
+missed or one too many is put right where the speaker breathes.  As a line
+ends, how many beats it took against how many syllables it has tunes the
+pace for that game's next lines (kept by the floating subtitles' page).
+A line not voiced lights nothing.  Karaoke's button in the side panel
+turns it on and off (on by default); its ⋯, "More karaoke options", opens
+its menu: the same switch, what it is listening to and how many lines it
+has lit, and "Start the pace again", which forgets the pace tuned for the
+game (the one karaoke listens to, or every game's where there is none).
+
+Where you ask for it -- karaoke's menu, "Check the pace with the speech
+model" -- and a speech engine and model are downloaded (the Audio
+tab), the model hears each line after it is said, on the graphics card,
+and only a line it hears said as shown tunes the pace (a grunt, a line
+said otherwise, does not).  It is never what lights the words: it comes
+after them.  Speech over loud music, or several voices at once, is lit
+less surely; music with singing can light words now and then.
+
+Translation (the Game, Screen and Clipboard tabs).  A game whose text is
+in a language you do not learn -- English, say -- can have its lines put
+into one you do, for the floating subtitles: "Translate <game>'s lines",
+and "Into" one of the languages Sluka is set to learn (Settings,
+Languages I'm learning; the floating subtitles read a line in those
+alone).  Each game is translated or not, into its own language, as you
+set it: the game hooked (Game), the one whose box is read (Screen), the
+one hooked or in front (Clipboard).  The translation is Google
+Translate's, asked as Sluka's word panel asks it (from the language
+Google finds the line in), and only the translation is shown: the game's
+own text is on the screen.  The line's Anki card, and the clipboard where
+lines are copied to it, have the translation too; karaoke lights nothing
+in a translated line (the voice says the original).  The lines are sent
+to Google, one at a time, as they come; a line that comes while one is
+translated waits its turn, and one no longer the newest by then is left
+out, so a game is never held up.  A line Google does not translate (it
+asked for a pause, or did not answer in 12 seconds) is shown as it came,
+and the tab says why.  The floating subtitles have to be on.
+
 Audio.  What the game's characters say, heard in the game's own sound and
 written down as lines for the floating subtitles -- for a game whose
 lines are spoken but not written, or written too quickly to read.  It
@@ -1385,14 +910,15 @@ The models:
 
 Line timing (Audio settings): a line ends after a pause of 0.9 seconds
 (0.45 to 1.5: longer keeps a sentence said with breaths in it together,
-shorter shows lines sooner), and is 10 seconds long at most (6 or 15);
-it is heard in a window its own length -- many times quicker than
-Whisper's whole 30 seconds, which a quick graphics card can keep, for
-its accuracy; the pieces of a sentence are joined on the bar; and a line
-more than 20 seconds late (10 or 60) is skipped, the tab saying so.
-"Test my PC" runs whisper.cpp's own benchmark with the engine and model
-chosen (stop listening first), says how long a 3-second line takes here
-in each window, and sets the one that keeps up at a click.
+shorter shows lines sooner), and is 10 seconds long at most (6 or 15).
+It is heard in Whisper's own 30-second window, its most accurate, or a
+15- or 5-second one: quicker, for a slower PC, but a large model can
+miss words in a short one (a line comes as "!").  The pieces of a
+sentence are joined on the bar, and a line more than 20 seconds late (10
+or 60) is skipped, the tab saying so.  "Test my PC" runs whisper.cpp's
+own benchmark with the engine and model chosen (stop listening first),
+says how long a 3-second line takes here in each window, and sets the
+longest that keeps up at a click.
 
 "Use" chooses one of those downloaded (the first downloaded is chosen by
 itself).  The language listened for is Sluka's own -- the one you are
@@ -1585,6 +1111,225 @@ To try the readers on their own, in a terminal in the app folder:
                                      this way: it sends the picture to Google)
 
 
+7b. Sluka game & social
+-----------------------
+
+Hidden in 0.21.0, until Sluka social is released: its button is not in
+the side panel, and Sluka game & social stays off.  What follows is how
+it works once it is shown.
+
+The fourth button of the side panel.  Off, a lock says what it holds;
+on, the lock opens and your profile takes its place (a preview, in
+this version: nothing leaves this PC) -- the first time, once you have
+accepted Sluka social's rules: its community guidelines and privacy
+policy (each a click away), and that you are 16 or older.  Either text
+changed since: asked again.
+
+Your numbers are Sluka's, as Progress counts them: every language ticked
+under Languages I'm learning, every device's days put together, with
+what you added by hand; the words you know now; the time spent learning
+as Progress's Total time adds it up (listening, reading in books and
+Sluka's reader, and Anki).  Sluka's own code works them out, in the
+app's hidden page, every half a minute at most while the profile is up.
+
+The level, one for all your languages, is EXP:
+
+    each word read               25 EXP
+    each second listened          1 EXP  (60 a minute)
+    each Anki review             50 EXP  (as Sluka's goals count them)
+    each word known             100 EXP
+
+Level 1 is 1000 EXP; each level costs 13.8% more than the one before,
+until one costs 480 000 EXP (about level 48), and from there 200 EXP
+more each -- and from level 100, only 40 EXP more each.  As a guide: a casual learner's year (150 000 words read,
+100 hours listened, 5000 reviews, 3000 words known) is about level 50; a
+dedicated one's (a million words, 500 hours, 20 000 reviews, 10 000
+words) about 100; level 1000 (486 million EXP), some five years of
+hours a day in several languages.  There is no top.  A level's colour goes by its tens -- gray
+(0-9), green, cyan, blue, purple, magenta, pink, yellow, orange, red
+(90-99) -- and round again from 100, with a prestige beside the name in
+Roman numerals: I from 100, II from 200, X from 1000 -- and a wreath of
+crystal shards of the level's colour round the profile's picture: two
+at its foot for prestige I, one more up each side for each prestige
+after, to seven a side at VII; and from VIII a crown worn on the
+picture, in front of it (three points; five from IX; jewelled from X).
+The picture's frame is in a gradient of the level's colour, lighter at
+the top, darker at the foot.
+
+Achievements, each in nine gems -- bronze, silver, gold, emerald,
+diamond, amethyst, sapphire, opal, ruby -- each shown in a six-sided
+frame of its gem with its milestone's sign inside (a book, headphones,
+cards, a tick); from silver the frame has a ring; from gold a wreath of
+crystal shards, one more up each side with each gem to sapphire; from
+diamond facets; from opal a crown, jewelled at ruby.  A click on them in a profile opens
+their page:
+
+    Words read       10 000, 50 000, 100 000, 250 000, 500 000,
+                     1 million, 2.5 million, 5 million, 10 million
+    Hours listened   10, 50, 100, 250, 500, 1000, 2500, 5000, 10 000
+    Anki reviews     500, 2500, 5000, 12 500, 25 000, 50 000,
+                     125 000, 250 000, 500 000
+    Words known      500, 1000, 2500, 5000, 10 000, 20 000, 35 000,
+                     50 000, 75 000
+
+Your profile, in the panel, is your picture, name, level and EXP and
+your groups; a click on you opens the whole of it, at 90% of the window,
+drawn as others' profiles are: its banner (yours, or one in your level's
+colour) with your picture in its frame and your name, prestige, title
+and level over its foot; your EXP; your numbers, each in a box with its
+icon -- words read, hours listened, Anki reviews, words known, time
+spent learning, and reading against listening as a ratio of the hours
+spent on each (Sluka's reading clock: its books and reader), the nearest
+with both sides 9 or less, such as 8/5; your EXP per day; your
+achievements; your languages; since when.  What others do not see is
+marked with a closed eye.
+
+Customize profile, under your EXP bar, opens its own page: your
+profile's head as it is drawn, changes shown in it at once; "See it as
+others do"; with a licence, your picture -- after saying you are 18 or
+older and that it keeps to the rules, a PNG, JPEG or WebP picture, its
+shorter side made 512 pixels at most (data\social-picture.*), dragged in
+the head to choose what shows in its circle and zoomed with a slider --
+and your
+banner, the same way, made 1600 pixels wide at most (data\social-
+banner.*), dragged in the head to choose what shows and zoomed with a
+slider (both seen by you alone until Sluka social is online, where a
+moderator says yes to them first); your frame -- Crystal (your
+prestige's crystals round a ring in your level's colour, as it comes),
+Gem (a plain ring in the gradient of a gem you have unlocked) or None;
+with Crystal, your stone; your colours -- the level
+bar, the EXP per day chart and the numbers' icons, each as it comes
+(your level's colour; the icons each their own), one of the ten level
+colours or any other; your title; and what others see, a switch each.
+
+Milestones, below the four achievements on their page: done once and
+kept, each a rosette in its kind's colour (streaks orange, reading
+blue, listening purple, Anki teal, games played rose, all four
+achievements together indigo, the rest gold) and a title.  Games
+played: the time the game text menu counts a game as played (as on
+Sluka's Home page) while Sluka reads its text, in all, from 0.18.9 on
+(data\social.json).  All four achievements together: the lowest gem of
+the four -- bronze, gold, diamond, ruby.  The
+streak is Progress's -- your goals, your rule (either or all), your "day
+ends at" -- the longest you have had in any one language; a day's bests
+are any one day's, every device's put together.  "Show under my name"
+puts a milestone's title under your name, for others to see too.
+
+Under your picture, a band round its foot joins the two sides of the
+wreath, its ends under the lowest shards, with a setting in its middle
+for a stone: Your stone, in Customize (with the Crystal frame), sets any
+gem you have unlocked in any achievement there (gold in one: bronze,
+silver or gold).
+
+Your secret rival, under your name and level.  Time is the week's time
+spent learning, as Progress adds it up, Monday to Sunday.  A first rival
+is 12% above your last two weeks (two hours a week at least).  The hints
+are in per cent only: who read more today, who listened more today (Anki
+is left out: not everybody uses it), and who is ahead this week, with a
+bar of how much of their week you have.  Your week as long as their
+whole week: conquered -- a green tick, and for 24 hours 20% more EXP on
+everything you do (kept for good once the day is over; once a week at
+most, never two at once).  The next week: a stronger rival, 15% above
+the stronger of you two.  Not caught up but as busy as the week before:
+the same rival.  Less than 85% of the week before: a weaker one, 12%
+above your week.  Who they are is never said.  In the preview the rival
+is made up from what you do (their week as said, spread over its days,
+read and listened in your proportions); in Sluka social, a real learner
+picked the same way.
+
+What others will see: your level always, your banner, picture, frame,
+stone, title and colours; each number, the ratio, the achievements and your
+languages only where its switch in Customize is on (all off as they
+come); and you on the level ranking unless you turn it off.  Kept in
+data\social.json, with since when you are a member (the first time you
+turned it on), how your banner sits and your colours.
+
+Moderation.  Sluka social's moderators are made by Sluka's owner, with
+a one-time key each: in a terminal in the app's folder, .\sluka
+moderator-key prints a new key (kept only as its fingerprint, in
+data\social-moderator-keys.json; once Sluka social is online, its
+server's own tool does this); .\sluka moderator-key --lead makes a
+lead moderator's, who may make keys too -- from Moderation, for
+moderators who may not.  The moderator types it in Customize profile,
+under Moderation; it works once.  A moderator's Moderation
+page: the reports waiting (dismissed; the picture taken down for a
+month; suspended for any number of days; banned -- each but Dismiss
+with why, which the person is told, and "are you sure?" first); the
+appeals (let back, or kept, with an answer the person reads); who is
+suspended or banned (let back); and the log, kept a year.  A suspended
+or banned account finds Sluka social locked, its lock red, with until
+when and why, and appeals from there; meanwhile nobody sees it -- not on
+the ranking, its profile not available, not among a group's members.
+Only seeing why, appealing and reading the two texts answer it; Sluka
+itself is untouched.  In the preview, Moderation also lets you try it on
+yourself, and the red lock has "Let me back".
+
+Groups, under Groups in your profile:
+
+  Make a group     its name (3 to 40 letters; others see it once a
+                   moderator has said yes to it), public or private,
+                   who may join a public one (anyone at once, or those
+                   you let in), members at most (2 to 40), and whether
+                   its members see one another's numbers (words read,
+                   hours listened, Anki reviews, words known), whatever
+                   their profiles hide -- each says yes to it on joining,
+                   and it cannot be changed afterwards.
+  Join with a code a group's code, from one of its members (ABCD-EFGH):
+                   the one way into a private group, and straight into
+                   a public one.
+  A group          its members, with their levels (and their numbers,
+                   where it shares them), its code; for its maker, who is
+                   asking to join (Let in, Turn away), taking a member
+                   out (×), its size (never below its members) and who
+                   may join; Leave the group.  Leaving, its maker's group
+                   goes to the member who has been in it longest; a group
+                   left empty is no more.  20 groups at most each.
+
+A group's tags, five at most, picked when it is made or by its maker
+after: Sluka's own -- languages (the 24 Sluka teaches: Chinese,
+Cantonese, Japanese, Korean, Thai, Italian, French, Spanish, Portuguese,
+German, Dutch, Swedish, Danish, Norwegian, Polish, Turkish, Indonesian,
+Finnish, Greek, Russian, Ukrainian, English, Vietnamese, Arabic), media (Books,
+Manga, Light novels, Visual novels, Anime, Games, Movies, TV & drama,
+YouTube, Podcasts, Music, News), level (Beginners, Intermediate,
+Advanced) -- or words of your own (2 to 20 letters), which others see
+once a moderator has said yes to them.  Its picture: for its maker with
+a licence, aged 18 or older, made 256 pixels square; others see it once
+a moderator has said yes.
+
+Sluka's community guidelines (app\docs\community-guidelines.txt) and
+the Sluka social privacy policy (app\docs\privacy-policy.txt) are read
+in the panel, at 90% of the window: the links at the panel's foot
+(there whatever it shows, but the game text and karaoke menus, with
+Sluka's terms on sluka.app beside them), under your profile, and where
+you report someone or add a picture.
+
+In this version the groups are a preview, kept on this PC alone
+(data\social-preview.json), with three made-up groups to try: Kanji a
+day (public, anyone may join; code KANJ-1DAY), Late-night readers
+(public, on request, numbers shared: its maker lets you in after a
+moment) and Study buddies (private, numbers shared; code STDY-BDDS).
+Under Find groups, "Start the preview over" puts it back as it came.
+
+People.  Level ranking, in your profile: everyone on it, by EXP -- with
+a licence or without -- and you, unless you untick "On the level
+ranking" -- each with their picture in its frame, crystals, crown and
+stone.  A name there, or a group's member, opens that person's
+profile: their level always; their numbers, achievements and languages
+only where they show them; the public groups they are in; and, as they
+are on the ranking, their EXP per day: a bar for each of the last 30
+days in the level's colour, the 30 days' total and the best day above
+it, a day's EXP on hovering it.  Yours is on your profile, and seen by
+others only while you are on the ranking.  Report...,
+at its foot, sends it to Sluka social's moderators with why, in your
+words (5 to 500 letters): once each, and only with a licence.  Five
+people's reports hide the profile's picture for a month, until a
+moderator has looked; a moderator decides more than that.  In the
+preview the people are made up (Sora, reported by four already, shows a
+fifth report hiding the picture; Hana has every prestige and ruby in
+everything).
+
+
 8. Settings
 -----------
 
@@ -1710,7 +1455,7 @@ Tested on Linux, with the same code that runs on Windows:
   the port as on Windows; (new in 0.5.1) its Qt refuses to make a web
   profile off Anki's own thread, as the real one cannot -- the add-on of
   0.5.0 falls into exactly that, the one of 0.5.1 does not.
-- (New in 0.6.0) The floating subtitles: their page in a real Chromium
+- The floating subtitles: their page in a real Chromium
   (Chrome, which is what Windows' web view is) with a stand-in for Sluka's
   engine -- a line, its words in their colours, a card, a panel, grading
   by button and by key, moving, sizing, the bar's buttons -- and
@@ -1719,9 +1464,9 @@ Tested on Linux, with the same code that runs on Windows:
   Windows: made, shaped to what the page draws, clicks through and back,
   Ctrl, another screen, the window menu, the command line, the address
   for other programs, the bar back at the next start.
-- (New in 0.6.0) The copies of variable fonts, against FreeType and
+- The copies of variable fonts, against FreeType and
   fontTools: the same letters as the font at that weight.
-- (New in 0.8.0) Game text: Sluka's engine (hookd.py) loading a stand-in
+- Game text: Sluka's engine (hookd.py) loading a stand-in
   for LunaHost64.dll -- a library of the same functions, built for the
   tests -- by the same declarations LunaTranslator uses, through the whole
   conversation: LunaHook's messages asked for in English (each one's
@@ -1741,7 +1486,7 @@ Tested on Linux, with the same code that runs on Windows:
   programs and windows, against stand-ins for Windows' functions; the
   WebSocket client against a WebSocket server; the menu in a real
   Chromium, light and dark.
-- (New in 0.9.0) The screen read: Sluka's screen reader (ocrd.py) loading
+- The screen read: Sluka's screen reader (ocrd.py) loading
   stand-ins for LunaTranslator's CVUtils.dll and NativeUtils.dll --
   libraries of the same functions, built for the tests -- by the same
   declarations LunaTranslator's own Python uses (until 0.12.4, a stand-in
@@ -1762,16 +1507,16 @@ Tested on Linux, with the same code that runs on Windows:
   read again when it starts again, stopping, another reader, the
   clipboard, a screen reader that stops (started again).  The menu in a
   real Chromium, light and dark.  The doctor's lines and ocr-check.
-- (New in 0.10.0) The Screen tab's keys: written and read as people write
+- The Screen tab's keys: written and read as people write
   them, the ones that would be taken from typing refused, against a
   stand-in for Windows' hotkeys -- held while the Screen tab is chosen and
   let go when another is, a key another program has refused and said, all
   let go while one is chosen in the menu, each of the four pressed (a box
   dragged, read at once, read once, stopped and started).  The menu's key
   boxes in a real Chromium, light and dark.
-- (New in 0.10.0) remove-from-pc: this copy's shortcuts, add-on and mpv
+- remove-from-pc: this copy's shortcuts, add-on and mpv
   script taken away, another copy's left.
-- (New in 0.11.0) Setup's work, against a stand-in Windows (its folders,
+- Setup's work, against a stand-in Windows (its folders,
   its list of apps, shortcuts, the app running) and the app's commands:
   installing where asked ("Program Files" refused, a folder that cannot be
   written to, a copy unpacked by hand updated where it is, which folder
@@ -1792,9 +1537,9 @@ Tested on Linux, with the same code that runs on Windows:
   program with a window and no console, its icon (all nine sizes), its
   manifest (no administrator, Windows' own controls, sharp on a high-DPI
   screen) and version, and the app's files after it, exactly the zip's.
-- (New in 0.11.0) The worker page's window, asked to show itself, stays
+- The worker page's window, asked to show itself, stays
   hidden (the stand-in Windows asks a window first, as Windows does).
-- (New in 0.12.0) Sluka Vision, end to end on a pretend screen: Google Lens'
+- Sluka Vision, end to end on a pretend screen: Google Lens'
   request and answer written and read by their field numbers (Chromium's
   lens_overlay protos), against a stand-in Google that reads the request
   as protocol buffers and answers a layout of paragraphs, lines and words;
@@ -1817,7 +1562,7 @@ Tested on Linux, with the same code that runs on Windows:
   underline colours by level, the card, the panel, a grade, lines put
   away, the parts of the window drawn on, a screen at 125 %.  The Game
   text menu's new tab, and the Other program tab gone.
-- (New in 0.12.1) A button's animation over a line, frame after frame:
+- A button's animation over a line, frame after frame:
   its words stay, and go only once it stands still otherwise than it was
   read; a line lit and kept lit goes within a second and comes back dark
   again; the lines of the word pointed at do not have the window read
@@ -1835,7 +1580,7 @@ Tested on Linux, with the same code that runs on Windows:
   shown without being asked, or by its style, it is hidden again; its X
   only hides it; Sluka's windows that do not show are never told to stay
   out of pictures (each fails with 0.12.0).
-- (New in 0.12.2) Sluka in screenshots and recordings: the reader says
+- Sluka in screenshots and recordings: the reader says
   whether it reads the game's own window or the screen -- at once when it
   has to read the screen, and only after a moment of the game's own
   picture again (each fails with 0.12.1); with the game's own window read,
@@ -1845,7 +1590,7 @@ Tested on Linux, with the same code that runs on Windows:
   why once; in again when it gives one; in the Screen tab the same for the
   floating subtitles; another tab puts every window of Sluka's back in
   pictures, whatever was left out before.
-- (New in 0.12.3) What counts on Sluka's Home page.  The mpv script's
+- What counts on Sluka's Home page.  The mpv script's
   looks at the player, in the stand-in for mpv: once a second while a file
   plays and at once at each pause, seek, end, change of sound or of file,
   none while it stays paused, a last one before it closes, and each line
@@ -1879,7 +1624,7 @@ Tested on Linux, with the same code that runs on Windows:
   minutes, a key, new text, a controller -- a stick trembling at rest is
   no use of it -- the computer asleep, a box in no window), and through
   the Sluka Vision tab on its pretend screen.
-- (New in 0.12.4) The law's side (test_legal.py): LICENSE.txt and its
+- The law's side (test_legal.py): LICENSE.txt and its
   notices (NOTICES.txt, from 0.12.5) say what they must (Microsoft's terms
   for its runtime files, the GPL's parts needing no acceptance, Google
   Lens, the games), and every licence file they name is there, every
@@ -1899,7 +1644,7 @@ Tested on Linux, with the same code that runs on Windows:
   shown by --headless license, and needed (--accept-license) to install,
   update or put in a zip; built for Windows and vetted (go vet) with its
   dark look.
-- (New in 0.12.5) A game's own window that keeps an old picture
+- A game's own window that keeps an old picture
   (test_frozen_window.py), on the pretend screen: a device context that
   keeps the title menu given up at once for Windows' own drawing of the
   window, Sluka Vision then reading the game as it is, its words still in
@@ -1915,7 +1660,7 @@ Tested on Linux, with the same code that runs on Windows:
   says (the law and ARN included), the notices shown after the agreement
   by --headless license, and the old notices file taken away by an update
   from 0.12.4.
-- (New in 0.13.0) Anki cards from games and films (test_cards.py,
+- Anki cards from games and films (test_cards.py,
   test_engine_anki.py, and the pages' and mpv script's own tests): the
   game's sound kept by when each piece was played, silence where nothing
   came, the last minute only; a line's clip from before it came to where
@@ -1931,7 +1676,285 @@ Tested on Linux, with the same code that runs on Windows:
   out of its file by the extension's own reader, padded as a subtitle's.
   The bar's and Sluka Vision's Anki key, by a click and by its key; mpv's,
   drawn, pressed, with the file, its sound track and the frame.
-- (New in 0.17.1) Line timing (test_speech.py, test_audio_page.py): a
+- Sluka social hidden until released (test_dock_page.py):
+  in a real Chromium, three buttons, Sluka social as if off though on,
+  the extension's own icon at 168 pixels with "Learn while you play", only
+  Sluka's terms at the foot; shown, all as before.
+- Five more secret milestones (test_social.py,
+  test_secret_moments.py, test_dock_page.py): Detective five days in a row,
+  a day missed starting again; Card Whisperer, Projectionist, Midnight
+  Showing and Night Owl from the moments the pages tell, at the app's own
+  hours, nothing kept before Sluka social is turned on; Interior Designer
+  at three frame styles; the engine's and the shim's parts run as they
+  are, each moment at most once in five minutes and never the word; Anki
+  allowed only its own; in a real Chromium, all seven with their own
+  signs.
+- Milestones by difficulty (test_social.py,
+  test_dock_page.py): each its difficulty, 1 to 5, the secret ones apart;
+  in a real Chromium, a heading and count for each difficulty, what you have
+  first in each, its name above each title, the secret ones last in the same
+  rosettes.
+- Secret milestones and your groups above
+  (test_social.py, test_socialpreview.py, test_dock_page.py): only those
+  found sent, never the rest; Detective on the seventh different day, the
+  same day counted once, only the days kept; one as your title.  In a real
+  Chromium: below the milestones, in colour, their hint in italics; none
+  found, nothing; Lena's two, Kenji's locked with his milestones; your
+  groups above the big buttons, their rows as wide, their pictures as big.
+- The cut gem, the orbit and Groups & ranking
+  (test_dock_page.py): in a real Chromium, a pair of stars more with each
+  prestige, the star on top from VIII (in front of the picture, above it),
+  the stone hung under it; the badges at every size; one big button, its
+  menu wide on every step from it and back, its four big buttons, your
+  groups under them, Moderation small at its foot for moderators only.
+- The achievements back in General, their page alone
+  (test_dock_page.py): in a real Chromium, the four between EXP per day
+  and the languages; their page centred, two by two, each card's nine
+  gems side by side, no milestones; no favourite anywhere.
+- Profile tabs and milestones (test_social.py,
+  test_socialpreview.py, test_engine_social.py, test_dock_page.py):
+  milestones shown as they come, hidden by hand and kept so; the new
+  milestones' rules; coming back and a day of both records from every
+  language's days, only after 30 days learned; your best place in a
+  day's ranking.  In a real Chromium: General (the achievements in it)
+  and Milestones; the achievements' page centred, two by two, its gems
+  side by side; Kenji's milestones behind a lock.
+- The privacy policy's fingerprint (test_social.py): a
+  changed text asks for acceptance again, as before.
+- The level ranking's heading (test_dock_page.py): in
+  a real Chromium, "Leaderboard" bold, italic and large above the list,
+  with its trophy, both on the list's left edge.
+- Checks, limits, the ranking by EXP gained
+  (test_socialpreview.py, test_social.py, test_dock_page.py): a group's
+  name, its own tag, a picture let through or refused (why needed,
+  never one's own, logged); a name unseen and unfound until let
+  through; 200 KB and 500 KB; once every 24 hours, each its own,
+  removing not starting it again; the ranking by each span, sorted.  In
+  a real Chromium: "Waiting for a yes", a name let through, a tag
+  refused; your picture waiting, its button off for 24 hours; the
+  ranking's six spans.
+- A sharing group's numbers (test_socialpreview.py,
+  test_social.py, test_engine_social.py, test_dock_page.py): its totals
+  the sum of its members', its days the sum of theirs, only for its
+  members; the engine's weeks and months from Sluka's own records, all
+  languages together.  In a real Chromium: its leaderboard re-sorted by
+  each measure, you marked, each with their frame; its four charts by
+  day (30), week (26), month (12) and All Time, all at once from the one
+  toggle above them, a bar's own on hovering it.
+- Finding groups, banners, members' frames, leads
+  (test_socialpreview.py, test_dock_page.py): never a private group nor
+  its tags; by words in a name or a tag; by tags, all of them; sorted;
+  a group's banner a licence's, 18 or older, its maker's only, unseen by
+  others until a moderator's yes; members with their stone and frame; a
+  lead's key makes a moderator who cannot make keys.  In a real
+  Chromium: the cards, a search, tags found and picked, a group's
+  banner and its members' framed pictures, your own group's banner, a
+  lead's key shown once.
+- Moderation (test_socialpreview.py, test_dock_page.py):
+  a key works once, typed any way, kept as its fingerprint; reports from
+  the seed and your own; why needed but to dismiss or let back; never
+  on yourself; 1 to 3650 days; suspended or banned out of the ranking,
+  profiles and groups; a suspension over by itself, a ban not; let
+  back; a picture taken down for a month; appeals -- one at a time, 10
+  to 1000 letters, never answered by yourself, kept or let back with an
+  answer; the log a year; a suspended account's calls refused but its
+  standing, appeal and the texts.  In a real Chromium: a wrong key, the
+  right one; the reports, a suspension without why refused, with why
+  asked first then done, a picture taken down, let back; yourself
+  suspended -- the red lock, until when, why, an appeal sent -- banned,
+  and let back.
+- Anki's goals (test_social.py, test_dock_page.py):
+  its gems and its day's milestones at half (49 a day: none, 50, 250,
+  500), the other three's as they were.  In a real Chromium: "I have
+  read" off until both texts are opened, each marked once opened.
+- Accepting Sluka social's rules (test_social.py,
+  test_dock_page.py): refused without the acceptance or without 16 or
+  older said; kept with its time and the texts' fingerprint, over a
+  restart and with the engine not answering; a text changed: not
+  accepted until accepted again.  In a real Chromium: the card before
+  anything of Sluka social, Accept and continue off until both are
+  ticked, each text read at 90% and the card as it was left on coming
+  back, accepted: your profile; Not now turns it off; the texts changed:
+  asked again.  The picture: its fit kept within bounds, reset when it
+  is taken away, in the ranking with you; in a real Chromium, kept whole
+  (600 by 300), dragged in the head (the head's 1.65 times taken back)
+  and zoomed, shown so on your profile and in the panel.  Taking a
+  member out: asked first; Cancel and Escape leave them in, nothing
+  sent; sure, taken out.
+- Banners, Customize, colours, the ratio (test_social.py,
+  test_socialpreview.py, test_dock_page.py): a banner only a licence's,
+  18 or older said, an image, 1 MB at most, its fit kept within bounds
+  (0-100%, zoom 1-3) and over a restart, taken away; colours #rrggbb or
+  as they come, anything else refused or read as as-it-comes; the ratio
+  hidden as it comes; Lena's ratio; the frame crystal as it comes, a gem
+  ring only in a gem unlocked (the highest where none is named), kept,
+  in the ranking.  In a real Chromium: your profile
+  drawn as others' (banner in your level's colour, name over it, six
+  boxes with icons, 8/5, closed eyes where hidden, no switches there);
+  Customize's switches sent and your profile drawn again after; a wide
+  picture made 1600 by 320, dragged sideways and zoomed, shown so on
+  your profile; the bar, chart and icons in the colours chosen; as
+  others see it; the banner taken away; your frame -- crystal as it
+  comes, the stone only with it, a gem ring (the highest unlocked, then
+  one picked, locked ones not), none (no ring) -- on your profile, in
+  the panel, and others' on the ranking; Hana's crown after her picture
+  and above it, its band across the circle's top, the band under her
+  picture out past her lowest shards; her achievements centred, 134
+  pixels.
+- The ranking's pictures, the chart, the new milestones
+  (test_social.py, test_socialpreview.py, test_playclock.py,
+  test_engine_social.py, test_dock_page.py): the curve's landmarks
+  kept (a casual year about 50, a dedicated one about 100) with each
+  level still costlier than the last and level 1000 between 470 and
+  500 million EXP; level, EXP, games-played and all-four milestones
+  reached as said; time played kept by Sluka game & social only when
+  Sluka's engine was told it, ten minutes at most at once, kept over a
+  restart, a failure there never stopping the clock; each day's EXP
+  from every language's days, older three-value days still read, Anki
+  reviews and new known words per day from the extension's own records;
+  Hana first on the ranking, everyone's stone and picture there; the 24
+  language tags.  In a real Chromium: no initial over a picture; the
+  ranking's framed pictures with their stones; the chart's 30 days,
+  total, best day, hover and table; Hana's profile; the new rosettes;
+  the legal links at the panel's foot -- there with Sluka game & social
+  off, plain text, Sluka's terms to sluka.app/terms in a new window,
+  the texts at 90% with their headings in Sluka's serif, hidden in the
+  game text menu.
+- Tags, group pictures, the guidelines and the policy
+  (test_socialpreview.py, test_social.py, test_dock_page.py): tags
+  Sluka's own as they are spelt, your own held for a moderator and
+  shown to the maker alone, five at most, kept let through when changed;
+  a group's picture only its maker's, with a licence, 18 or older, a
+  picture, held for a moderator; the texts shipped with the app and no
+  other file to be had.  In a real Chromium: picking tags, a sixth not
+  to be had, your own held; a group made with them, a tag taken off; its
+  picture added and shown in the list; none without a licence; the
+  guidelines and the privacy policy read in the panel.
+- Milestones and titles (test_social.py,
+  test_engine_social.py, test_dock_page.py): each earned from a day's
+  bests, the longest streak, the days learned, the languages, rivals
+  conquered and the level; a title only one earned, shown in the
+  ranking; the engine's day bests and streaks as Progress counts them.
+  In a real Chromium: the milestones below the four, earned and not, a
+  title chosen and shown under your name; titles in the ranking and on
+  people's profiles.
+- The secret rival and the stone (test_rival.py,
+  test_social.py, test_engine_social.py, test_dock_page.py): a first
+  rival above your last two weeks, two hours at least; caught up,
+  conquered, 20% for 24 hours counted as it goes and kept after, never a
+  second the same week; stronger after a conquest, the same when as
+  busy, weaker when less; the hints in per cent alone, nothing telling
+  who; kept between starts.  The stone: only one unlocked, kept.  The
+  engine's last ten weeks of days.  In a real Chromium: the rival's card
+  under your name and level, its hints and colours, conquered with its
+  boost; the band and its empty setting; a stone chosen, locked ones
+  not to be chosen, set under the picture.
+- Your profile (test_social.py, test_engine_social.py,
+  test_dock_page.py): a picture only with a licence and an 18-or-older
+  yes, only a PNG, JPEG or WebP that is one, 400 KB at most, removed; the
+  licence and the reading time as Sluka's own code tells them; listening
+  against reading.  In a real Chromium: the panel's title and your name
+  in Sluka's serif; your numbers in your profile, not the panel; the
+  profile at 90% of the window and back; a picture cut 256 pixels square
+  and shown; the panel's ground the extension's cards' (Pure black,
+  Dark).
+- The frames (test_dock_page.py): the picture's frame
+  in its gradient; the side shards and the crown's points (none, three,
+  five) at each prestige.
+- The profile's look (test_dock_page.py), in a real
+  Chromium: the buttons below the profile once it is up, out of sight
+  until scrolled to, and back at the foot with it off; the achievements'
+  emblems and their page (each framed, its gem, the way to the next, all
+  nine with their marks), someone else's too; no crystals below level
+  100, two at prestige I, six at III, fourteen at VII, the crown's one,
+  three and five at VIII, IX and X on; back a step at a time.
+- People (test_socialpreview.py, test_dock_page.py): a
+  profile showing only what its owner shows, the level always, public
+  groups alone; reports needing a reason, once each, a licence, five
+  people hiding a picture for a month and its coming back after; the
+  ranking by EXP, you on it or not.  In a real Chromium: the ranking, a
+  profile that shows everything and one that shows nothing, reporting
+  (a too-short reason said), the picture blurred after, a group's member
+  opening their profile.
+- Groups (test_socialpreview.py, test_social.py,
+  test_dock_page.py): made, their names and sizes kept to their rules,
+  private ones joined by code alone; joining by code, a group that shares
+  numbers not without a yes to it, and its members' numbers shown only to
+  its members; asking to join, taking it back, being let in; the maker
+  letting in, turning away, taking out, and no one else; its size never
+  below its members, full is full; leaving passing it on, an empty one
+  gone; 20 groups at most; kept between starts; the app passing each call
+  on.  In a real Chromium, against the preview itself: making one (a
+  wrong name said), its code, letting someone in, its size, leaving;
+  joining by code a group that shares numbers; asking to join a public
+  one.
+- Sluka game & social's profile (test_social.py,
+  test_engine_social.py, test_dock_page.py): the level curve landing
+  where it was meant to (a casual year about 50, a dedicated one about
+  100, level 1000 reachable), always a little dearer, its colours and
+  prestiges, Roman numerals; the achievements' gems; the profile from
+  Sluka's numbers, asked of the engine as the app's own question and kept
+  half a minute, each number hidden as it comes, the ranking switch,
+  kept between starts; no engine, no answer, or a wrong one, said.  With
+  the real extension's own modules: every device's days put together,
+  only the languages ticked, the known words, the time as Progress adds
+  it (a book's time cut to its words, Anki's guessed at the timed pace),
+  and nothing written.  In a real Chromium: the lock opening, then the
+  profile; its level's colour, the numbers and their eyes, the gems, the
+  languages, the ranking switch; on already, straight to it; a prestige;
+  numbers that cannot be read.
+- Words read (test_speech.py, test_bar_page.py,
+  test_progress.py): the Audio tab's lines told to the floating subtitles
+  as heard, and so to Sluka's engine, which counts no reading for them;
+  the pace learned before forgotten, learned anew.
+- The side panel (test_dock_page.py), in a real
+  Chromium: its four buttons in their order, the last at its foot; the
+  lock and its words, opened while Sluka game & social is on; that switch
+  asked of the app, green while on, the handle too; the panel's green
+  outline and glow while anything is on, its own shadow while nothing is.
+- Translation (test_linetrans.py, test_engine_anki.py,
+  test_dock_page.py): a game's lines put into the language chosen for
+  it, the floating subtitles told the language, not translated for a
+  game not asked for nor once turned off, Sluka's own language told again
+  after; the lines in turn without holding the game's text up, one no
+  longer the newest left out; one Google does not translate shown as it
+  came, and why said; karaoke not following a translated line; the
+  languages offered (a custom one only where Sluka is set to it) and the
+  settings kept.  The engine: Google Translate asked as the word panel
+  asks it, from the language Google finds, a long line in pieces of its
+  sentences, the answer to the app and never the page, none waited for
+  past its time.  The menu in a real Chromium: the switch and the
+  language in the three tabs (not Audio or Sluka Vision), what to do
+  where there is no game, a failed line said.
+- The side panel (test_dock_page.py, test_audio_page.py,
+  test_doctor_rows.py), in a real Chromium: its handle at the bottom of
+  the left edge, whatever corner [bar] button names, sliding the 400-pixel
+  panel in and out, the handle and a click outside closing it; its three
+  long buttons at the bottom (the subtitles' alone where there is no game
+  text); the subtitles and karaoke turned on and off, green while on, the
+  handle too; karaoke's ⋯, its bubble and its menu, "Start the pace again"
+  asked of the app and the floating subtitles' page forgetting that game's
+  pace (or all); the game text menu in the panel, its tabs as before and no
+  karaoke switch in them; the back arrow and Esc returning to the buttons;
+  the old dock's saved place forgotten.
+- Karaoke (test_karaoke.py, test_bar_page.py,
+  test_audio_page.py): a voice's syllables, one beat each, at 5, 7.5 and
+  10 a second, over the game's music, none in music alone or silence; a
+  breath between phrases a pause, the line's end a rest.  End to end: a
+  line shown (Clipboard tab), the game's voice played into the app as
+  Windows hands it over, each beat told to the floating subtitles' page
+  in turn, the voice begun before the line came heard from just before
+  it; the game in front, the one whose box is read, never Sluka's own
+  window; no karaoke in the Audio tab or with it off; the speech model's
+  check after a line, where asked, of the line's own sound, and its speech
+  engine stopped as the tabs are left.  The page in a real Chromium: words
+  lit beat by beat, by their readings (or counted without them), the
+  light set on the next phrase at a pause, all of the line at its end,
+  another line's beats lighting nothing; the pace tuned by a line, and,
+  where the model checks, only by one it heard said as shown.  The menu's
+  switches.  Audio subtitles' windows of 5, 15 and 30 seconds (30 by
+  default) and "Test my PC" among them.
+- Line timing (test_speech.py, test_audio_page.py): a
   longer pause keeping a sentence said with breaths in it together, the
   longest line cut at its quietest; each line sent with a window of its
   own length (audio_ctx), or none for the whole 30 seconds; the pieces of
@@ -1942,7 +1965,7 @@ Tested on Linux, with the same code that runs on Windows:
   quick card's, a slow one's, and a test that does not finish; the card
   the engine says it uses, or that it found none.  The sound coming again
   after a silence heard from just before it comes, wherever that is.
-- (New in 0.17.0) Audio subtitles (test_speech.py, test_audio_page.py):
+- Audio subtitles (test_speech.py, test_audio_page.py):
   the downloads against sites standing in for GitHub and Hugging Face --
   each file checked against the SHA-256 its publisher gives (pinned, or
   asked of Hugging Face's and GitHub's own listings), a file that is not
@@ -1969,18 +1992,18 @@ Tested on Linux, with the same code that runs on Windows:
   skipped and said once.  The tab in a real Chromium: what it needs, the
   Japanese model offered to a learner of Japanese alone, progress, Stop
   and Resume, Remove and Remove everything at a second click.
-- (New in 0.16.5) The hook clean-up's new cases, and lines as written
+- The hook clean-up's new cases, and lines as written
   that must not be touched by them.
-- (New in 0.16.5) Sluka mode: switched by View and Menu together (and
+- Sluka mode: switched by View and Menu together (and
   neither sent on), View or Menu alone still sent on, the bar taking
   presses only while it is on, mpv whatever it is; the badge on the bar's
   page; each press's way written in the log.
-- (New in 0.16.4) The Screen tab's pause and freeze keys and its "Show
+- The Screen tab's pause and freeze keys and its "Show
   Sluka in screenshots and recordings", against the stand-in screen
   reader: the game paused and let go of (by the key, the tab left, an app
   that ended), the line kept and let go of, Sluka's windows in and out of
   the pictures.  Not tried on a real game here.
-- (New in 0.16.3) The game controller: the engine against the
+- The game controller: the engine against the
   extension's own layouts and hold buttons (lib/pad.js, Settings' own
   defaults and changes to them, its switch), each press named as SlukaCC
   names it and sent on; the mpv script in its stand-in mpv (the words
@@ -1996,10 +2019,10 @@ Tested on Linux, with the same code that runs on Windows:
   controller's own tab for the app, over Sluka's real controller
   settings: its layout kept apart from Sluka's settings, changed, put
   back; the button names, Xbox's by default.
-- (New in 0.16.2) A restore's write of more than 8 MB from a real page
+- A restore's write of more than 8 MB from a real page
   through the app's real server, and read back whole; failing, as users
   saw it, without the fix.
-- (New in 0.16.1) The backup folder, end to end: the extension's real
+- The backup folder, end to end: the extension's real
   dashboard and worker served by the app's real host, its folder window
   answered with a folder standing in for G:\My Drive\Sluka -- chosen
   from Settings → Sync & backup, the phone's backup there merged in
@@ -2009,7 +2032,7 @@ Tested on Linux, with the same code that runs on Windows:
   read and written in pieces and put in place whole, folders made and
   removed, a folder gone said to be; nothing outside it reachable (..,
   a full path, a link out of it, a folder never chosen, another site).
-- (New in 0.16.0) Your own dictionaries in the panel: in the engine
+- Your own dictionaries in the panel: in the engine
   against the extension's own modules (Sluka's worker asked as a page
   asks it, Settings' place for them, its renderer's markup and each
   dictionary's own sheet, plain text for mpv, a word none has as
@@ -2027,7 +2050,7 @@ Tested on Linux, with the same code that runs on Windows:
   set, a Lingvo file and a gzipped CC-CEDICT each read by the
   extension's own Yomitan reader, a table and a Yomitan dictionary
   passed on as they are.
-- (New in 0.16.0) The AI check: in the engine against the extension's
+- The AI check: in the engine against the extension's
   own settings and providers (offered only where it is on, a key or a
   button as a page offers it, its title naming the company, F unless a
   grading key has it; the word, its sentence and its language asked of
@@ -2038,7 +2061,7 @@ Tested on Linux, with the same code that runs on Windows:
   the answer, the button and a click on it).  Sluka Vision's keys
   pressed quickly: a word about a picture let go of is not taken for
   one asked for since.
-- (New in 0.15.0) The game stopped where it is: the screen reader
+- The game stopped where it is: the screen reader
   keeping a picture, written as it was taken, looked at in place of the
   window (the game going on behind it unread), read where its words are
   not those shown, its key reading it again, and once let go of, the
@@ -2051,14 +2074,14 @@ Tested on Linux, with the same code that runs on Windows:
   left paused let go of at the next start; on the page, the picture
   under the words at 100 % and 150 %, the window taking the pointer all
   over, the pill, a click off the words.
-- (New in 0.14.2) The speaker: in the engine against the extension's own
+- The speaker: in the engine against the extension's own
   speaker (lib/speech.js), Google Translate's voice asked for the word
   where no cloud voice is set up, and after a cloud voice that fails,
   the panel told when it plays and when it stops; in the bar's and Sluka
   Vision's pages (where it stands, level with the word; a click and V;
   its key held in a game); in mpv (drawn with the extension's mark, lit,
   V, a word said by itself only while the video is paused).
-- (New in 0.14.0) The panel's Translate and Look up keys: in the bar's
+- The panel's Translate and Look up keys: in the bar's
   and Sluka Vision's pages (their order, the translation shown, the menu
   with each site and its dictionary offline, what each asks the engine);
   in the engine against the extension's own modules (Translate asked as
@@ -2079,7 +2102,7 @@ Tested on Linux, with the same code that runs on Windows:
 
 Not run anywhere, because it needs Windows itself:
 
-- (New in 0.17.0) whisper.cpp itself, the real downloads, real speech:
+- whisper.cpp itself, the real downloads, real speech:
   nothing here can reach GitHub or Hugging Face, run a Windows program,
   or play a game's sound.  The addresses, sizes and checksums are the
   publishers' own, read off their pages, and whisper.cpp's server is
@@ -2097,14 +2120,14 @@ Not run anywhere, because it needs Windows itself:
   Lua 5.3).
 - Reading the fonts folder and the registry; junctions for Anki; the add-on
   inside a real Anki on Windows; the font copies inside a real mpv.
-- (New in 0.8.0) The real LunaHost64.dll and LunaHook in a real game.
+- The real LunaHost64.dll and LunaHook in a real game.
   hookd.py calls them exactly as LunaTranslator 12.1.3.12's own Python
   does (its declarations were copied, and checked against LunaHook's C
   source), but they were never run here.  If the engine does not start,
   or a game does not connect, the menu,  .\sluka hook-check  (section 7)
   and data\logs\hookd.log say where it stops.  The real clipboard and
   Windows' list of programs.
-- (New in 0.9.0) The real readers: CVUtils.dll with ONNX Runtime and the
+- The real readers: CVUtils.dll with ONNX Runtime and the
   PP-OCRv5 model, Windows' OCR, Google Lens; the box-dragging window;
   pictures of the real screen and of a real game's window; leaving
   Sluka's windows out of them.  ocrd.py calls the libraries as
@@ -2113,53 +2136,53 @@ Not run anywhere, because it needs Windows itself:
   the screen is not read: the menu (each reader says why it cannot be
   used),  .\sluka ocr-check --read  and data\logs\ocrd.log say where it
   stops.
-- (New in 0.10.0) Windows' hotkeys themselves (RegisterHotKey), in a real
+- Windows' hotkeys themselves (RegisterHotKey), in a real
   game.  If a key does nothing, see "When something is wrong".
-- (New in 0.12.3) Windows' own word on the last key or mouse movement
+- Windows' own word on the last key or mouse movement
   (GetLastInputInfo) and on game controllers (XInput), in a real game; the
   numbers on the Home page in the app's own window (the day records it
   reads them from are what was checked).  If a game's minutes do not come:
   the game has to be the window in front, and its text in the language.
-- (New in 0.12.4) Setup's dark look itself: its black title bar (Windows
+- Setup's dark look itself: its black title bar (Windows
   11 colours it as asked; Windows 10 makes it dark), its buttons, tick
   boxes and round buttons drawn in Sluka's colours, the licence page and
   its link, the progress bar; and the message box that asks about Google
   Lens, and ONNX Runtime's trace events turned off in Windows' own
   onnxruntime.dll (the same C API, by the same function's place, as was
   checked on Linux's).  If Setup looks wrong, send a screenshot.
-- (New in 0.12.5) Ace Attorney itself, and Windows' own pictures of a
+- Ace Attorney itself, and Windows' own pictures of a
   real game's window (its device context, and Windows' drawing of it):
   what was checked is how Sluka chooses between them and the screen, on
   pictures made to be like theirs.  Setup at its larger size: if anything
   in it is cut off, or too large for your screen, send a screenshot.
-- (New in 0.16.3) A real controller, here: XInput and the kernel's
+- A real controller, here: XInput and the kernel's
   joystick devices were stand-ins in these tests.  ✅ It was tried by
   hand with an 8BitDo Ultimate 2 in X-input mode, in mpv and over a
   Steam game, on Windows.  Not tried: Tails' joystick devices, a
   PlayStation pad.  The Guide button: Windows may keep it for its Game
   Bar (which can be told not to, in Windows' Settings → Gaming).
-- (New in 0.16.1) Windows' own folder window, and the GTK one on Tails:
+- Windows' own folder window, and the GTK one on Tails:
   the tests answer it themselves.  Nor Google Drive for desktop itself:
   a folder of it is an ordinary folder to the app, and was one here.
-- (New in 0.16.0) A real AI provider (nothing went over the network
+- A real AI provider (nothing went over the network
   here: the answers were the worker's as Sluka's own tests have them),
   and real dictionaries of each kind: the converter was tried on small
   ones written as their formats are documented.  A StarDict or Lingvo
   dictionary that comes out wrong: send its .ifo (or the .dsl's first
   lines) and the log's lines about "a dictionary of yours".
-- (New in 0.15.0) A game paused for real (Windows' own pausing of a
+- A game paused for real (Windows' own pausing of a
   program, and what a game does when it goes on -- its sound, a moment
   of it may repeat; one with an anti-cheat may refuse, or notice), the
   picture laid over a real game, and Windows' stand-in for a window that
   does not answer.
-- (New in 0.14.2) The sound itself, on Windows: it plays from the app's
+- The sound itself, on Windows: it plays from the app's
   hidden page (Sluka's engine).  Google Translate's voice is an address
   Google keeps for its own site, not a service it offers: it may refuse
   for a while after many words (the toast says so, and the next voice
   answers) or go away one day, as the extension's translation box's
   would.  On Tails, it needs [network] mode = tor, and the sound plays
   through WebKit.
-- (New in 0.14.0) The small windows themselves (in WebView2), a real
+- The small windows themselves (in WebView2), a real
   download from each dictionary's site (their addresses as they publish
   them today), and the sizes of Wiktionary's files: some languages' run
   to hundreds of MB (Japanese's, about 370 MB; English's, gigabytes),
@@ -2170,13 +2193,13 @@ Not run anywhere, because it needs Windows itself:
   link is), and a dictionary is downloaded only with [network] mode =
   tor in config.ini (Tails' Sluka is offline unless told otherwise):
   then through Tor.
-- (New in 0.13.0) A game's own sound from Windows (process loopback, in
+- A game's own sound from Windows (process loopback, in
   gamesound.py), and the picture of a real game's window (gamepicture.py):
   what was checked is everything they are put to.  And the extension's
   round making the card in a real Anki through AnkiConnect, which is the
   extension's own and unchanged.  If a game's card has no sound, see "When
   something is wrong".
-- (New in 0.11.0) Setup's window itself: its pages, buttons and tick
+- Setup's window itself: its pages, buttons and tick
   boxes, its look at your screen's scale, the windows to choose a folder
   or a file in; Windows' list of apps (the registry), Setup's own
   shortcut, finding Python as Sluka.cmd does (the py launcher, then
@@ -2185,8 +2208,8 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.17.1.exe --headless find
-- (New in 0.12.0) Sluka Vision against Google itself (its request is the
+      .\Sluka-Desktop-Setup-0.21.0.exe --headless find
+- Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
   and its window over a real game: the see-through window shaped to the
@@ -2400,7 +2423,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.17.1.exe --headless find
+      .\Sluka-Desktop-Setup-0.21.0.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2498,8 +2521,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.17.1.exe --headless license
+    .\Sluka-Desktop-Setup-0.21.0.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.17.1.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.21.0.exe --headless install --accept-license

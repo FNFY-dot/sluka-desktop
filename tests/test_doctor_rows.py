@@ -145,7 +145,7 @@ def test_the_floating_subtitles_of_the_running_app():
 
 def test_the_game_text_of_the_running_app():
     rows = live_rows({"info": {**INFO, "bar": {"on": False}}})
-    assert "at the bottom left" in rows[-1][2]
+    assert "the side panel" in rows[-1][2] and "bottom of the left edge" in rows[-1][2]
     rows = live_rows({"info": {**INFO, "games": {"mode": "game", "game": {"exe": "sakura.exe", "bits": 32, "state": "attached"},
                                                   "threads": 5, "selected": 0}}})
     assert rows[-1][0] == doctor.OK and "sakura.exe (32-bit) is attached" in rows[-1][1] and "pick the thread" in rows[-1][2]

@@ -1340,6 +1340,20 @@
 
   const contextType = (p) => ({ tab: 'TAB', frame: 'TAB', background: 'BACKGROUND', offscreen: 'OFFSCREEN_DOCUMENT', popup: 'POPUP' }[p.role] || 'TAB');
 
+  /*
+   * Sluka social's secret milestones (0.20.11): a word looked up by Sluka (its own "lookup" message) is told to the
+   * app -- that it happened, never which word: on an Anki card ("anki-lookup"), else on one of the app's pages
+   * ("learn").  The app's clock says whether it was at night.  At most once in five minutes from a page.
+   */
+  const momentAt = new Map();
+  function noteMoment(message) {
+    if (!message || message.type !== 'lookup') return;
+    const name = REMOTE ? (REMOTE.kind === 'anki' ? 'anki-lookup' : '') : 'learn';
+    if (!name || Date.now() - (momentAt.get(name) || 0) < 5 * 60 * 1000) return;
+    momentAt.set(name, Date.now());
+    (REMOTE ? api('moment', { name }) : api('social/moment', { name })).catch(() => {});
+  }
+
   const runtime = {
     id: EXT_ID,
     getURL: (path = '') => BASE + String(path).replace(/^\/+/, ''),
@@ -1350,6 +1364,7 @@
       const message = typeof args[0] === 'string' && (args.length === 3 || (args.length === 2 && args[0] === EXT_ID))
         ? args[1]
         : args[0];
+      noteMoment(message);
       const promise = send(null, message);
       if (!callback) return promise;
       promise.then(

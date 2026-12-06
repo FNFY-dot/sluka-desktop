@@ -446,11 +446,11 @@ def _live_rows(config: Config, say) -> None:
                             "close Anki and start it again")
             elif not older:
                 say(OK, "no Anki is talking to the app now", "start Anki: the app finds it as it opens")
-    corner = {"top-right": "top right", "top-left": "top left", "bottom-right": "bottom right"}.get(getattr(config, "bar_button", ""), "bottom left")
+    panel = "the side panel (the handle at the bottom of the left edge of Sluka's window)"
     bar = info.get("bar")
     if isinstance(bar, dict):
         if not bar.get("on"):
-            say(OK, "the floating subtitles are off", f"the subtitles button at the {corner} of Sluka's window turns them on")
+            say(OK, "the floating subtitles are off", f"Floating subtitles, in {panel}, turns them on")
         elif not bar.get("engine"):
             say(WARN, "the floating subtitles are on, without Sluka's engine: lines are shown as they come, not read",
                 "the app's log (sluka-desktop.log) says why the engine is not there")
@@ -493,9 +493,9 @@ def _live_rows(config: Config, say) -> None:
                     f"{'read' if state == 'watching' else state}" + (f", by {target.get('engine')}" if target.get("engine") else ""))
             else:
                 say(OK, "game text is read off the screen: no box is chosen now",
-                    f"the game text button beside the subtitles button, at the {corner}: Screen, Select the text box")
+                    f"Game text, in {panel}: Screen, Select the text box")
         elif mode == "game":
-            say(OK, "game text: no game is hooked now", f"the game text button beside the subtitles button, at the {corner}")
+            say(OK, "game text: no game is hooked now", f"Game text, in {panel}")
 
 
 def _games_rows(config: Config, say) -> None:

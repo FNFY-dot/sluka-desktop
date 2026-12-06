@@ -12,7 +12,7 @@ additionally needs PyGObject with WebKitGTK, which is imported only by
 (WebView2) in them, reached with ctypes alone (``winshell``).
 """
 
-__version__ = "0.17.1"
+__version__ = "0.21.0"
 APP_NAME = "Sluka Desktop"
 #: What Sluka Desktop is used under, as its About says.
 LICENCE_NOTE = ("Sluka Desktop is used under Sluka's terms (sluka.app/terms). Parts of it are free software, under the "

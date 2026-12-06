@@ -13,6 +13,8 @@
   globalThis.__SLUKA_BOOT__ = {
     bar: true,
     games: query.get('games') !== 'no',
+    // Sluka social's button: shown here unless ?socialbtn=no (the app hides it until Sluka social is released).
+    social: query.get('socialbtn') !== 'no',
     barButton: query.get('corner') || 'bottom-left',
     openShadow: true,
   };
@@ -38,7 +40,10 @@
       vision_key_read: 'Alt+S', vision_key_auto: '', vision_key_clear: 'Alt+V', vision_key_pause: 'Alt+P', vision_key_freeze: 'Alt+F',
       lens_ok: false,
       audio_model: 'general', audio_engine: 'auto', audio_lang: 'sluka',
-      audio_pause: '0.9', audio_longest: '10', audio_window: 'line', audio_join: true, audio_behind: '20',
+      audio_pause: '0.9', audio_longest: '10', audio_window: '30', audio_join: true, audio_behind: '20',
+      karaoke: true, karaoke_check: false,
+      translate_games: {}, translate_lang: '',
+      social: query.get('social') === 'on',
     },
     engine: broken
       ? { ...ENGINE, missing: ['LunaHook32.dll'], error: 'Some of the engine’s files are missing from C:\\Sluka\\engine: LunaHook32.dll. An antivirus (Windows Security) may have taken them away.' }
@@ -185,6 +190,36 @@
     waiting = [];
     for (const answer of now) answer(copy());
   }
+  // Line translation (linetrans.py): the game in front of the tab, and Sluka's languages.
+  S.translate = { game: 'sakura.exe', key: 'sakura.exe', lang: '', chosen: '', last: {},
+    langs: [{ id: 'ja', name: 'Japanese', sluka: true }, { id: 'ko', name: 'Korean', sluka: false }] };
+  if (query.get('xlate') === 'failed') Object.assign(S.translate, { lang: 'ja', chosen: 'ja',
+    last: { ok: false, error: 'Google Translate did not answer in time', at: 1, ms: 12000 } });
+  S.karaoke = { on: !!S.settings.karaoke, pid: 4242, game: 'sakura.exe', lines: 3, last: { beats: 21, pauses: 2, voiced: 2.4, game: 'sakura.exe' }, now: null };
+  const MILES = [['streak-7', 'Steady Learner', 'A 7-day streak', 'streak', true], ['streak-100', 'Sluka Enthusiast', 'A 100-day streak', 'streak', false],
+    ['read-1k', 'Book Club Member', '1,000 words read in a day', 'read', true], ['read-5k', 'Bookworm', '5,000 words read in a day', 'read', true],
+    ['listen-1h', 'Good Listener', 'An hour listened in a day', 'listen', true], ['anki-100', 'Anki Enjoyer', '50 Anki reviews in a day', 'anki', true],
+    ['anki-500', 'Card Shark', '250 Anki reviews in a day', 'anki', false], ['level-10', 'Rising Star', 'Reached level 10', 'special', true],
+    ['play-1h', 'Press Start', 'An hour of games played with Sluka', 'play', true], ['play-5h', 'Side Quester', '5 hours of games played with Sluka', 'play', false],
+    ['balance-bronze', 'All-Rounder', 'Bronze or better in all four achievements', 'balance', true],
+    ['balance-gold', 'Well Balanced', 'Gold or better in all four achievements', 'balance', false],
+    ['rival-1', 'Rival Hunter', 'Conquered a secret rival', 'special', false],
+    ['top-25', 'Contender', 'In the top 25 of a day’s EXP ranking', 'rank', true], ['top-1', 'Champion of the Day', 'First in a day’s EXP ranking', 'rank', false]];
+  // (each one's difficulty, as social.py's DIFFICULTY)
+  const MILE_TIERS = { 'streak-7': 1, 'streak-100': 4, 'read-1k': 1, 'read-5k': 2, 'listen-1h': 1, 'anki-100': 1, 'anki-500': 2, 'level-10': 1,
+    'play-1h': 1, 'play-5h': 2, 'balance-bronze': 2, 'balance-gold': 3, 'rival-1': 2, 'top-25': 2, 'top-1': 5 };
+  const SECRETS = [['detective', 'Detective', 'Kept an eye on others...'], ['old', 'As old as Time', 'Was there when it all began.'],
+    ['card-whisperer', 'Card Whisperer', 'Heard what the cards were whispering.'], ['projectionist', 'Projectionist', 'Stopped the film for a single word.'],
+    ['midnight-showing', 'Midnight Showing', 'Caught the late show.'], ['night-owl', 'Night Owl', 'Studied while the world was asleep...'],
+    ['interior-designer', 'Interior Designer', 'Could not settle on just one look.']];
+  // Your last 30 days of EXP (a fixed made-up month: the chart's own test).
+  const DAILY = Array.from({ length: 30 }, (_, i) => ({ day: new Date(Date.UTC(2026, 10, 6 + i)).toISOString().slice(0, 10),
+    exp: [0, 1, 2].includes(i % 9) && i % 4 === 0 ? 0 : 12000 + ((i * 7919) % 31) * 1500 + (i === 21 ? 60000 : 0) }));
+  const SOCIAL = { stone: query.get('stone') || '', title: '', public: { read: false, listen: false, anki: false, known: false, learn: false, ratio: false, achievements: false, milestones: true, languages: false }, ranked: true,
+    banner: '', fit: { x: 50, y: 50, zoom: 1 }, pictureFit: { x: 50, y: 50, zoom: 1 }, colours: { bar: '', chart: '', icons: '' }, frame: { style: 'crystal', gem: '' },
+    // (accepted as it comes, but where a test asks: ?accepted=0 not yet, ?accepted=changed the texts changed since)
+    accepted: !['0', 'changed'].includes(query.get('accepted')) };
+  globalThis.__social = SOCIAL;
   globalThis.__S = S;
   globalThis.__bump = bump;
   audioState();
@@ -206,7 +241,7 @@
         case 'games/state':
           if (body.brief) {
             return { version: S.version, mode: S.mode, game: S.game && { exe: S.game.exe, state: S.game.state }, selected: S.selected.length,
-              engine: !S.engine.error, vision: { window: S.vision.target ? S.vision.target.title : '', status: S.vision.status.state } };
+              engine: !S.engine.error, vision: { window: S.vision.target ? S.vision.target.title : '', status: S.vision.status.state }, karaoke: !!S.settings.karaoke, social: !!S.settings.social };
           }
           if (body.wait && body.since === S.version) return new Promise((answer) => waiting.push(answer));
           return copy();
@@ -346,8 +381,131 @@
           S.game.pchooks = !!body.on;
           bump();
           return { ok: true };
+        // Sluka game & social (social.py): a profile, as the app makes one from Sluka's numbers.
+        case 'social/profile': {
+          if (query.get('profile') === 'error') return { ok: false, preview: true, error: 'Sluka’s engine did not answer: it may still be starting', public: SOCIAL.public, ranked: SOCIAL.ranked, accepted: SOCIAL.accepted };
+          const level = Number(query.get('level') || 57);
+          // Your standing and whether you are a moderator: the preview server's (socialpreview.py), as social.py asks it.
+          const room = query.get('room') || (globalThis.__room ||= Math.random().toString(36).slice(2));
+          const mod = await (await fetch(`/social/mod-state?room=${room}`, { method: 'POST', body: '{}' })).json();
+          const tiers = ['gray', 'green', 'cyan', 'blue', 'purple', 'magenta', 'pink', 'yellow', 'orange', 'red'];
+          const roman = { 1: 'I', 2: 'II', 3: 'III', 7: 'VII', 8: 'VIII', 9: 'IX', 10: 'X', 21: 'XXI' }[Math.floor(level / 100)] || '';
+          return {
+            ok: true, preview: true, name: query.get('name') ?? 'Akira', exp: 6_123_456, since: 1764892800,
+            level: { level, into: 213_400, need: 481_800, total: 5_910_056, tier: tiers[Math.floor((level % 100) / 10)], prestige: Math.floor(level / 100), roman },
+            totals: { read: 182_340, listen_h: 140.5, anki: 6210, known: 3480, learn_h: 301.2 },
+            langs: [{ id: 'ja', label: 'Japanese' }, { id: 'ko', label: 'Korean' }], first: '2026-01-15',
+            achievements: [
+              { key: 'read', name: 'Words read', unit: 'words', value: 182_340, gem: 'gold', reached: 3, marks: [10000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000, 10000000], next: 250000, next_gem: 'emerald' },
+              { key: 'listen', name: 'Hours listened', unit: 'hours', value: 140.5, gem: 'gold', reached: 3, marks: [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000], next: 250, next_gem: 'emerald' },
+              { key: 'anki', name: 'Anki reviews', unit: 'reviews', value: 6210, gem: 'gold', reached: 3, marks: [500, 2500, 5000, 12500, 25000, 50000, 125000, 250000, 500000], next: 12500, next_gem: 'emerald' },
+              { key: 'known', name: 'Words known', unit: 'words', value: 3480, gem: 'emerald', reached: 4, marks: [500, 1000, 2500, 5000, 10000, 20000, 35000, 50000, 75000], next: 5000, next_gem: 'diamond' },
+            ],
+            public: SOCIAL.public, ranked: SOCIAL.ranked,
+            ratio: { listen_h: 140.5, read_h: 229.2, listen_exp: 505800, read_exp: 4558500 },
+            licensed: query.get('licensed') === '1', picture: SOCIAL.picture || '', picture_fit: { ...SOCIAL.pictureFit },
+            picture_next: SOCIAL.pictureNext || 0, picture_review: { status: SOCIAL.picture ? 'open' : '', reason: '' }, banner: SOCIAL.banner, banner_fit: { ...SOCIAL.fit }, colours: { ...SOCIAL.colours }, frame: { ...SOCIAL.frame },
+            accepted: SOCIAL.accepted, terms_changed: !SOCIAL.accepted && query.get('accepted') === 'changed',
+            standing: mod.standing, moderator: mod.moderator,
+            stone: SOCIAL.stone, stones: ['bronze', 'silver', 'gold', 'emerald'],
+            milestones: MILES.map(([key, title, what, kind, got]) => ({ key, title, what, kind, got, tier: MILE_TIERS[key] || 1 })), streak: 39,
+            played_h: 3.2, daily_exp: DAILY,
+            // The secret milestones found (social.py's secrets): As old as Time, as everyone trying the preview has it;
+            // Detective too with ?secrets=all.
+            secrets: SECRETS.filter(([key]) => (key === 'old' && query.get('secrets') !== 'none') || query.get('secrets') === 'all').map(([key, title, what]) => ({ key, title, what, kind: 'secret', tier: 'secret', got: true })),
+            title: SOCIAL.title, title_text: ([...MILES, ...SECRETS].find((m) => m[0] === SOCIAL.title) || [])[1] || '',
+            rival: query.get('rival') === 'won'
+              ? { week: '2026-W49', rival: 3, conquered: true, conquered_at: 1764900000, week_lead: { who: 'you', pct: 4 }, caught: 100,
+                read: { who: 'you', pct: 12 }, listen: { who: 'rival', pct: null }, boost: { active: true, until: 1764986400, now: 2400 }, bonus_exp: 0 }
+              : { week: '2026-W49', rival: 2, conquered: false, conquered_at: 0, week_lead: { who: 'rival', pct: 18 }, caught: 64,
+                read: { who: 'rival', pct: 15 }, listen: { who: 'you', pct: 28 }, boost: { active: false, until: 0, now: 0 }, bonus_exp: 0 },
+          };
+        }
+        case 'social/groups': case 'social/group': case 'social/public-groups': case 'social/group-lookup':
+        case 'social/group-create': case 'social/group-join': case 'social/group-cancel': case 'social/group-leave':
+        case 'social/group-answer': case 'social/group-remove': case 'social/group-change': case 'social/preview-reset':
+        case 'social/person': case 'social/ranking': case 'social/report': case 'social/tag-presets': case 'social/group-tags':
+        case 'social/group-picture': case 'social/doc':
+        case 'social/standing': case 'social/mod-state': case 'social/appeal': case 'social/mod-redeem': case 'social/mod-queue':
+        case 'social/mod-act': case 'social/mod-appeal': case 'social/preview-standing':
+        case 'social/find-groups': case 'social/group-banner': case 'social/mod-make-key': case 'social/mod-review': {
+          // The groups: the real preview server, run by the test's site (socialpreview.py).
+          const room = query.get('room') || (globalThis.__room ||= Math.random().toString(36).slice(2));
+          const got = await fetch(`/social/${name.slice(7)}?room=${room}&licensed=${query.get('licensed') === '1' ? 1 : 0}`,
+            { method: 'POST', body: JSON.stringify(body) });
+          return got.json();
+        }
+        case 'social/title':
+          if (body.key && !MILES.some((m) => m[0] === body.key && m[4]) && !(body.key === 'old' || (body.key === 'detective' && query.get('secrets') === 'all'))) {
+            return { ok: false, error: 'a title you have earned' };
+          }
+          SOCIAL.title = body.key;
+          return { ok: true, title: body.key };
+        case 'social/stone':
+          if (body.gem && !['bronze', 'silver', 'gold', 'emerald'].includes(body.gem)) return { ok: false, error: 'a stone you have unlocked' };
+          SOCIAL.stone = body.gem;
+          return { ok: true, stone: body.gem };
+        case 'social/picture':
+          if (query.get('licensed') !== '1') return { ok: false, error: 'a profile picture is for licence holders' };
+          if (SOCIAL.pictureNext > Date.now() / 1000) return { ok: false, error: 'a new picture once every 24 hours: again in 24 hours' };
+          SOCIAL.picture = body.data;
+          SOCIAL.pictureFit = { x: 50, y: 50, zoom: 1, ...(body.fit || {}) };
+          SOCIAL.pictureNext = Date.now() / 1000 + 86400;
+          return { ok: true, picture: body.data, picture_fit: { ...SOCIAL.pictureFit }, picture_next: SOCIAL.pictureNext, review: 'open' };
+        case 'social/picture-fit':
+          if (!SOCIAL.picture) return { ok: false, error: 'there is no picture' };
+          SOCIAL.pictureFit = { x: 50, y: 50, zoom: 1, ...(body.fit || {}) };
+          return { ok: true, picture_fit: { ...SOCIAL.pictureFit } };
+        case 'social/picture-remove':
+          SOCIAL.picture = '';
+          return { ok: true, picture: '' };
+        case 'social/banner':
+          if (query.get('licensed') !== '1') return { ok: false, error: 'a banner is for licence holders' };
+          if (body.adult !== true) return { ok: false, error: 'say that you are 18 or older' };
+          SOCIAL.banner = body.data;
+          SOCIAL.fit = { x: 50, y: 50, zoom: 1, ...(body.fit || {}) };
+          return { ok: true, banner: body.data, banner_fit: { ...SOCIAL.fit } };
+        case 'social/banner-fit':
+          if (!SOCIAL.banner) return { ok: false, error: 'there is no banner' };
+          SOCIAL.fit = { x: 50, y: 50, zoom: 1, ...(body.fit || {}) };
+          return { ok: true, banner_fit: { ...SOCIAL.fit } };
+        case 'social/accept':
+          if (body.accept !== true) return { ok: false, error: 'accept the privacy policy and the community guidelines to use Sluka social' };
+          if (body.age16 !== true) return { ok: false, error: 'Sluka social is for people aged 16 or older' };
+          SOCIAL.accepted = true;
+          return { ok: true, accepted: true };
+        case 'social/frame': {
+          const stones = ['bronze', 'silver', 'gold', 'emerald'];
+          if (!['crystal', 'gem', 'none'].includes(body.style)) return { ok: false, error: 'no such frame' };
+          if (body.style === 'gem' && !stones.includes(body.gem || 'emerald')) return { ok: false, error: 'a gem you have unlocked' };
+          SOCIAL.frame = { style: body.style, gem: body.style === 'gem' ? body.gem || 'emerald' : SOCIAL.frame.gem };
+          return { ok: true, frame: { ...SOCIAL.frame } };
+        }
+        case 'social/colours':
+          if (!['bar', 'chart', 'icons'].includes(body.part)) return { ok: false, error: 'no such part' };
+          if (body.colour && !/^#[0-9a-f]{6}$/i.test(body.colour)) return { ok: false, error: 'a colour as #rrggbb' };
+          SOCIAL.colours[body.part] = (body.colour || '').toLowerCase();
+          return { ok: true, colours: { ...SOCIAL.colours } };
+        case 'social/banner-remove':
+          SOCIAL.banner = '';
+          SOCIAL.fit = { x: 50, y: 50, zoom: 1 };
+          return { ok: true, banner: '', banner_fit: { ...SOCIAL.fit } };
+        case 'social/public':
+          SOCIAL.public[body.stat] = !!body.public;
+          return { ok: true, public: { ...SOCIAL.public } };
+        case 'social/ranked':
+          SOCIAL.ranked = !!body.ranked;
+          return { ok: true, ranked: SOCIAL.ranked };
+        case 'games/translate-game':
+          S.translate.lang = S.translate.chosen = body.lang || '';
+          if (body.lang) S.settings.translate_lang = body.lang;
+          bump();
+          return { ok: true, game: 'sakura.exe', lang: body.lang || '' };
+        case 'games/karaoke-reset':
+          return { ok: true, game: 'sakura.exe' };
         case 'games/settings':
           Object.assign(S.settings, body.settings || {});
+          S.karaoke.on = !!S.settings.karaoke;
           audioState();
           bump();
           return { ok: true, settings: S.settings };
@@ -425,10 +583,10 @@
           setTimeout(() => {
             const quick = globalThis.__benchQuick;
             S.audio.bench = quick
-              ? { state: 'done', engine, model, advice: 'full', full_ms: 1180, line_ms: 260, card: 'NVIDIA GeForce RTX 4070', cc: '8.9', archs: '520',
-                text: 'This PC writes a line down quickly even in the whole 30-second window: “Full 30 seconds” gives the best accuracy here.' }
-              : { state: 'done', engine, model, advice: 'line', full_ms: 4239, line_ms: 756, card: 'NVIDIA GeForce GTX 1660', cc: '7.5', archs: '520',
-                text: '“Each line’s own length” keeps up here; the whole window would not.  whisper.cpp built this NVIDIA engine for older cards (architecture 520); your NVIDIA GeForce GTX 1660 (7.5) runs it more slowly than a build for it would.' };
+              ? { state: 'done', engine, model, advice: '30', full_ms: 1180, mid_ms: 620, line_ms: 260, card: 'NVIDIA GeForce RTX 4070', cc: '8.9', archs: '520',
+                text: 'This PC keeps up in Whisper’s own 30-second window, its most accurate: keep it.' }
+              : { state: 'done', engine, model, advice: '5', full_ms: 4239, mid_ms: 2189, line_ms: 756, card: 'NVIDIA GeForce GTX 1660', cc: '7.5', archs: '520',
+                text: 'Only the 5-second window keeps up here with this model; it is the quickest, but a large model can miss words in it.  A smaller model in a longer window is worth a try.  whisper.cpp built this NVIDIA engine for older cards (architecture 520); your NVIDIA GeForce GTX 1660 (7.5) runs it more slowly than a build for it would.' };
             bump();
           }, 300);
           return { ok: true, running: true };

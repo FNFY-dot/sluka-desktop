@@ -578,8 +578,13 @@ async function line(player, m) {
     player.history = [...(player.history || []).filter((l) => l.id !== m.id).slice(-7), { id: m.id, text, start: Number(m.start), end: Number(m.end) }];
   }
   await send(player, { t: 'tokens', id: m.id, toks, rtl: L.id === 'ar' || undefined });
+  // How each word is read, for the floating subtitles' karaoke (how many syllables it takes): to the bar alone.
+  if (player.key === 'bar') await send(player, { t: 'readings', id: m.id, rds: extra.map((x) => String(x.rd || '')) });
   // Answered first: what is read is counted after (progress.js), and nothing there can hold a line up.
-  await tracked(() => progress?.line(player, kindOf(player), L, text, words, m));
+  // A line heard (the floating subtitles' Audio tab): listened to, not read -- the time played counts it already.
+  // Nothing is read while it is up, and it teaches the reading pace nothing.
+  if (m.heard) await tracked(() => progress?.shown(player, false));
+  else await tracked(() => progress?.line(player, kindOf(player), L, text, words, m));
 }
 
 /** A grade made elsewhere: the words of the line each player is showing are looked at again. */
@@ -1366,6 +1371,56 @@ async function translateWord(player, m) {
   });
 }
 
+/** The most of a line Google Translate is sent at once (lib/translate.js TRANSLATE_MAX). */
+const XLATE_PIECE = 300;
+
+/** A line cut where its sentences end into pieces Google Translate takes whole, none longer than `most`. */
+function xlatePieces(text, most = XLATE_PIECE) {
+  const sentences = String(text).match(/[^.!?。！？\n]+[.!?。！？\n]*|[.!?。！？\n]+/g) || [];
+  const pieces = [];
+  let piece = '';
+  for (let s of sentences) {
+    while (s.length > most) {
+      const space = s.lastIndexOf(' ', most);
+      const cut = space > most / 2 ? space : most;  // (at a space where there is one; text with none, at the most)
+      if (piece.trim()) pieces.push(piece.trim());
+      piece = '';
+      pieces.push(s.slice(0, cut).trim());
+      s = s.slice(cut);
+    }
+    if ((piece + s).length > most && piece.trim()) {
+      pieces.push(piece.trim());
+      piece = '';
+    }
+    piece += s;
+  }
+  if (piece.trim()) pieces.push(piece.trim());
+  return pieces.filter(Boolean);
+}
+
+/**
+ * A game's line put into one of your languages, for the floating subtitles to show in its place (the app's line
+ * translation, linetrans.py): Google Translate, as the word panel's Translate asks it (MSG.TRANSLATE), the language
+ * it is in found by Google.  Answered to the app, not the page.
+ */
+async function xlateLine(player, m) {
+  const id = m.id;
+  const text = String(m.text ?? '').replace(/\s*\n\s*/g, ' ').trim();
+  const to = String(m.to ?? '');
+  const answer = (ok, said, error) => send(player, { t: 'xlated', id, ok, text: ok ? said : '', error: ok ? '' : error });
+  if (!A.MSG?.TRANSLATE) return answer(false, '', 'this Sluka has no translation');
+  if (!text || !to) return answer(false, '', 'nothing to translate');
+  const said = [];
+  for (const piece of xlatePieces(text)) {
+    const res = await ankiAsk({ type: A.MSG.TRANSLATE, text: piece, from: 'auto', to });
+    const best = String(res?.text || '').trim();
+    if (!res?.ok || !best) return answer(false, '', String(res?.error || S.T('Google Translate had no translation.')));
+    said.push(best);
+  }
+  // Words with no spaces between them (Japanese, Chinese, Thai) are joined as they are; others with a space.
+  return answer(true, said.join(/^(ja|zh|yue|th)$/.test(to) ? '' : ' '), '');
+}
+
 /** A site of the Look up menu, or its dictionary offline, in Sluka's own small window (dictionaries.py open). */
 async function lookUp(player, m) {
   if (!A.shownLinks || !A.linkFor) return;
@@ -1841,8 +1896,142 @@ async function padRun(player, act, button, repeat) {
 /** Players whose script is of another version than this page: told once, and not served. */
 const turnedAway = new Set();
 
+// ------------------------------------------------------------ the app's own questions
+
+/**
+ * Sluka social's numbers (the app's social.py): every language you learn, as Progress counts it -- its days, every
+ * device's put together with what was added by hand (dashboard/stats-data.js dayMap), the words you know
+ * (lib/store.js readCounts), and the time spent on it, listening, reading and Anki (lib/total-time.js).  Read only:
+ * nothing is written.  Per language: words read, ms listened, Anki reviews, known words, ms learning, its first day.
+ */
+async function socialStats() {
+  const [D, T, St, Sk, Sd] = await Promise.all([import('/dashboard/stats-data.js'), import('/lib/total-time.js'), import('/lib/store.js'),
+    import('/lib/streak.js'), import('/lib/stats.js')]);
+  D.invalidate?.();
+  const langs = [];
+  const back = new Date();
+  back.setDate(back.getDate() - 70);
+  const since = `${back.getFullYear()}-${String(back.getMonth() + 1).padStart(2, '0')}-${String(back.getDate()).padStart(2, '0')}`;
+  // Every language's days together (a day learned in any is a day learned): for coming back, and a day of records.
+  const everyDay = {};
+  for (const { id, label } of await D.languages()) {
+    const [map, counts] = await Promise.all([D.dayMap(id), St.readCounts(id).catch(() => ({ known: 0 }))]);
+    const pace = T.reviewPace(map);
+    const out = { id, label, read: 0, listenedMs: 0, anki: 0, known: Number(counts?.known) || 0, learnMs: 0, readMs: 0, first: '', recent: {},
+      // Every week (by its Monday) and every month since the first day: [words read, ms listened, Anki reviews, words known,
+      // ms learning] --
+      // a group's charts, week by week, month by month, since the beginning.
+      weeks: {}, months: {},
+      // A day's bests, and the streak as Progress counts it (its goals, its rule, its "day ends at").
+      bestRead: 0, bestListenMs: 0, bestAnki: 0, daysActive: 0, streak: 0, bestStreak: 0 };
+    for (const [day, rec] of Object.entries(map || {})) {
+      out.read += Number(rec?.read) || 0;
+      out.listenedMs += Number(rec?.listenedMs) || 0;
+      out.anki += Number(rec?.anki) || 0;
+      const time = T.dayTime(rec, pace);
+      out.learnMs += time.totalMs || 0;
+      out.readMs += time.readMs || 0;
+      // The last ten weeks' days, one by one (the secret rival's weeks, the EXP of each day):
+      // [time learning, words read, ms listened, Anki reviews, words that became known].
+      if (day >= since) {
+        out.recent[day] = [Math.round(time.totalMs || 0), Number(rec?.read) || 0, Number(rec?.listenedMs) || 0, Number(rec?.anki) || 0,
+          Math.max(0, Number(rec?.known) || 0)];
+      }
+      const row = [Number(rec?.read) || 0, Number(rec?.listenedMs) || 0, Number(rec?.anki) || 0, Math.max(0, Number(rec?.known) || 0),
+        Math.round(time.totalMs || 0)];
+      if (row.some((v) => v > 0)) {
+        const at = new Date(`${day}T12:00:00`);
+        at.setDate(at.getDate() - ((at.getDay() + 6) % 7));
+        const monday = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+        for (const [into, key] of [[out.weeks, monday], [out.months, day.slice(0, 7)]]) {
+          const have = into[key] || (into[key] = [0, 0, 0, 0, 0]);
+          row.forEach((v, i) => { have[i] += v; });
+        }
+      }
+      const did = rec && (rec.read || rec.listenedMs || rec.anki || rec.known || rec.saved);
+      if (did && (!out.first || day < out.first)) out.first = day;
+      if (did) {
+        out.daysActive += 1;
+        const all = everyDay[day] || (everyDay[day] = { read: 0, listenedMs: 0 });
+        all.read += Number(rec?.read) || 0;
+        all.listenedMs += Number(rec?.listenedMs) || 0;
+      }
+      out.bestRead = Math.max(out.bestRead, Number(rec?.read) || 0);
+      out.bestListenMs = Math.max(out.bestListenMs, Number(rec?.listenedMs) || 0);
+      out.bestAnki = Math.max(out.bestAnki, Number(rec?.anki) || 0);
+    }
+    try {
+      const goals = await D.goals(id);
+      const rule = goals?.rule || 'either';
+      out.streak = Sk.computeStreak(map, goals, rule, Sd.goalDay(new Date(), goals?.resetHour));
+      // The longest run of days that met the goals, ever.
+      let run = 0;
+      let prev = null;
+      for (const day of Object.keys(map || {}).sort()) {
+        const met = Sk.daySatisfies(map[day], goals, rule);
+        const [y, m, d] = day.split('-').map(Number);
+        const at = new Date(y, m - 1, d).getTime();
+        run = met ? (prev !== null && Math.round((at - prev) / 86400000) === 1 ? run + 1 : 1) : 0;
+        prev = met ? at : null;
+        out.bestStreak = Math.max(out.bestStreak, run);
+      }
+      out.bestStreak = Math.max(out.bestStreak, out.streak);
+    } catch {
+      // No goals to go by: no streak.
+    }
+    langs.push(out);
+  }
+  // (0.20.6) The longest time away you came back from (days with nothing learned, then a day learned): "Welcome Back";
+  // and a day, after 30 days learned, that beat your best day ever both for words read and for time listened: "Sluka
+  // Frenzy".  The same for every language (they are yours, not a language's).
+  let comeback = 0;
+  let frenzy = 0;
+  let before = 0;
+  let bestRead = 0;
+  let bestListen = 0;
+  let prev = null;
+  for (const day of Object.keys(everyDay).sort()) {
+    const [y, m, d] = day.split('-').map(Number);
+    const at = Date.UTC(y, m - 1, d);
+    if (prev !== null) comeback = Math.max(comeback, Math.round((at - prev) / 86400000) - 1);
+    prev = at;
+    const { read, listenedMs } = everyDay[day];
+    if (before >= 30 && bestRead > 0 && bestListen > 0 && read > bestRead && listenedMs > bestListen) frenzy = 1;
+    bestRead = Math.max(bestRead, read);
+    bestListen = Math.max(bestListen, listenedMs);
+    before += 1;
+  }
+  for (const out of langs) Object.assign(out, { comeback, frenzy });
+  return langs;
+}
+
+/** A question of the app's own (mpvbridge.py ask), answered to it -- never to a player. */
+async function appAsk(msg) {
+  const answer = (body) => api('mpv/reply', { player: 'app', msg: { id: msg.id, ...body } });
+  try {
+    if (msg.t === 'social-stats') {
+      // And the name this licence claimed on Sluka's scoreboard, where it claimed one: a licence's social name.
+      const board = await import('/lib/scoreboard.js').then((m) => m.loadScoreboard()).catch(() => null);
+      // And whether there is a licence, as Sluka's own pages tell it (lib/licence.js): a picture is a licence's.
+      const licensed = await Promise.all([import('/lib/constants.js'), import('/lib/licence.js')])
+        .then(async ([C, Li]) => (await Li.licenceState((await chrome.storage.local.get(C.KEY.licence))[C.KEY.licence] || '')).licensed)
+        .catch(() => false);
+      await answer({ ok: true, langs: await socialStats(), name: String(board?.name || ''), licensed: !!licensed });
+    }
+    else await answer({ ok: false, error: `no such question: ${msg.t}` });
+  } catch (err) {
+    report(err);
+    await answer({ ok: false, error: String(err?.message || err) }).catch(() => {});
+  }
+}
+
 async function handle({ player: key, msg }) {
   if (!msg || typeof msg.t !== 'string') return;
+  if (key === 'app') {
+    // Not waited for: a player's next question is not kept back by the app's.
+    appAsk(msg).catch(report);
+    return;
+  }
   if (msg.t === 'bye') {
     players.delete(key);
     turnedAway.delete(key);
@@ -1886,11 +2075,22 @@ async function handle({ player: key, msg }) {
     player.subLang = msg.sub_lang || '';
     await tracked(() => progress?.track(player));
     if (pickLanguage(player) !== player.lang) await ready(player, { quiet: false });
-  } else if (msg.t === 'line') await line(player, msg);
-  else if (msg.t === 'lookup') await lookup(player, msg);
+  } else if (msg.t === 'line') {
+    if (kindOf(player) === 'mpv') moment('mpv-watch');
+    else moment('learn');
+    await line(player, msg);
+  } else if (msg.t === 'lookup') {
+    if (msg.pin) moment(kindOf(player) === 'mpv' ? 'mpv-lookup' : 'learn');
+    await lookup(player, msg);
+  }
   else if (msg.t === 'grade') await grade(player, msg);
   else if (msg.t === 'anki') await anki(player, msg);
   else if (msg.t === 'translate') await translateWord(player, msg);
+  // Not waited for: the next line is read while one is translated.
+  else if (msg.t === 'xlate') xlateLine(player, msg).catch((err) => {
+    report(err);
+    send(player, { t: 'xlated', id: msg.id, ok: false, text: '', error: String(err?.message || err) }).catch(() => {});
+  });
   else if (msg.t === 'look') await lookUp(player, msg);
   // Not waited for: the next question is not kept back while a voice is fetched, or the AI answers.
   else if (msg.t === 'speak') speakWord(player, msg).catch(report);
@@ -1934,6 +2134,18 @@ const TRACKS = {
 };
 
 /** The kind of player: the floating subtitles, Sluka Vision, or an mpv (mpvbridge.py, bar.py, vision.py). */
+/**
+ * Sluka social's secret milestones (0.20.11): that a word was clicked in mpv, or that subtitles are being watched with
+ * Sluka, told to the app -- never which word, nor what is watched; the app's own clock says whether it was at night.
+ * Each at most once in five minutes.
+ */
+const momentAt = new Map();
+function moment(name) {
+  if (Date.now() - (momentAt.get(name) || 0) < 5 * 60 * 1000) return;
+  momentAt.set(name, Date.now());
+  api('social/moment', { name }).catch(() => {});
+}
+
 function kindOf(player) {
   return player.key === 'bar' || player.key === 'vision' ? player.key : 'mpv';
 }

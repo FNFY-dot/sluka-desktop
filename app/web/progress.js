@@ -59,7 +59,9 @@ const MIN_BANK_MS = 1000;
 /** Today's record names the text of each tool under one document of its own. */
 export const DOC_PREFIX = 'sluka-desktop:';
 /** The pace learned from lines, per language: { lang: [units a minute] } (lib/reading.js withSamples). */
-export const PACE_KEY = 'sluka-desktop:linePace';
+export const PACE_KEY = 'sluka-desktop:linePace2';
+/** 0.17.0 to 0.17.5 learned it from the Audio tab's lines too -- speech, faster than reading: forgotten. */
+export const OLD_PACE_KEYS = ['sluka-desktop:linePace'];
 
 /**
  * No new text, no word pointed at or graded for this long: the reader is not
@@ -271,6 +273,7 @@ export function startProgress({ S, settings, studied, trackLanguage, ask, storag
 
   async function loadSamples() {
     if (ownSamples) return ownSamples;
+    if (storage.remove) await storage.remove(OLD_PACE_KEYS).catch(() => {});
     const got = await storage.get(PACE_KEY).catch(() => ({}));
     const kept = got?.[PACE_KEY];
     ownSamples = kept && typeof kept === 'object' ? { ...kept } : {};

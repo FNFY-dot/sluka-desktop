@@ -580,3 +580,123 @@ def test_sluka_mode_s_badge(browser, site):
     page.evaluate("() => globalThis.__push({ t: 'padmode', on: false })")
     page.wait_for_selector("#padMode", state="hidden")
     assert not errors, errors
+
+
+SHOTS = Path("/home/claude/verify/bar")
+
+
+def say_words(page, text, count):
+    page.evaluate("(text) => globalThis.__push({ t: 'text', text })", text)
+    page.wait_for_function(f"() => document.querySelectorAll('.cc .w').length === {count}")
+    time.sleep(0.15)
+
+
+def kara_marks(page):
+    return page.evaluate("""() => [...document.querySelectorAll('.cc .w')].map((w) =>
+        w.classList.contains('k-done') ? 'done' : w.classList.contains('k-now') ? 'now' : '')""")
+
+
+def kara(page, **m):
+    page.evaluate("(m) => globalThis.__push(Object.assign({ t: 'kara', n: 1 }, m))", m)
+    time.sleep(0.12)
+
+
+def test_karaoke_lights_the_words_as_the_voice_says_them(browser, site):
+    page, errors = open_bar(browser, site)
+    text = "（安芸倫也(あきともや)）\nある春の日俺は運命と出会い"
+    say_line(page, text)
+    # Words: 安芸 倫也 | あき ともや | ある 春 の 日 俺 は 運命 と 出会い -- three phrases of 5, 5 and 17 morae.
+    assert kara_marks(page) == [""] * 13
+    kara(page, text=text, game="sakura.exe", beats=0, pauses=0, on=True, rest=False, checks=False)
+    assert kara_marks(page) == [""] * 13  # (no beat yet: nothing lit)
+    kara(page, beats=3, on=True)
+    assert kara_marks(page)[:3] == ["done", "now", ""]
+    # A pause after most of the phrase: the light set on the next one, the beat missed put right.
+    kara(page, beats=4, pauses=1, on=False)
+    assert kara_marks(page)[:4] == ["done", "done", "", ""]
+    kara(page, beats=6, pauses=1, on=True)
+    assert kara_marks(page)[:4] == ["done", "done", "done", "now"]
+    kara(page, beats=8, pauses=2, on=False)
+    kara(page, beats=15, pauses=2, on=True)
+    marks = kara_marks(page)
+    assert marks[4:9] == ["done", "done", "done", "done", "now"] and marks[9:] == ["", "", "", ""]
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(SHOTS / "karaoke.png"))
+    # Said, all of it: the whole line lit.
+    kara(page, beats=24, pauses=3, on=False, rest=True)
+    assert kara_marks(page) == ["done"] * 13
+    # Another line's beats, or the line's after another has come, light nothing.
+    kara(page, n=7, beats=2)
+    assert kara_marks(page) == ["done"] * 13
+    assert page.evaluate("() => localStorage.getItem('sluka-desktop-karaoke-pace')") is None
+    # The next line: the pace for this game tuned by the last (27 morae in 24 beats).
+    say_words(page, "ある春の日", 4)
+    kara(page, n=2, text="ある春の日", game="sakura.exe", beats=1, on=True)
+    paces = page.evaluate("() => JSON.parse(localStorage.getItem('sluka-desktop-karaoke-pace'))")
+    assert abs(paces["sakura.exe"] - (0.75 + 27 / 24 * 0.25)) < 0.002
+    # Words stay what they are: pointed at, clicked, graded.
+    page.locator(".cc .w").nth(1).hover()
+    page.wait_for_selector(".cc .w.hov")
+    assert not errors, errors
+
+
+def test_karaoke_s_pace_tuned_only_by_lines_the_speech_model_heard_said(browser, site):
+    page, errors = open_bar(browser, site)
+    text = "ある春の日俺は運命と出会い"
+    pace = "() => JSON.parse(localStorage.getItem('sluka-desktop-karaoke-pace') || '{}')"
+    say_line(page, text)
+    kara(page, n=1, text=text, game="g.exe", checks=True, beats=12, pauses=1, on=False, rest=True)
+    say_line(page, "（安芸倫也(あきともや)）\nある春の日俺は運命と出会い")
+    kara(page, n=2, text="（安芸倫也(あきともや)）\nある春の日俺は運命と出会い", game="g.exe", checks=True, beats=0)
+    assert page.evaluate(pace) == {}   # (waiting for the model)
+    kara(page, n=1, check=0.1)        # said otherwise: not tuned by it
+    assert page.evaluate(pace) == {}
+    kara(page, n=2, beats=30, pauses=3, on=False, rest=True)
+    say_words(page, "ある春の日", 4)
+    kara(page, n=3, text="ある春の日", game="g.exe", checks=True, beats=0)
+    kara(page, n=2, check=0.8)        # said as shown: tuned
+    assert "g.exe" in page.evaluate(pace)
+    assert not errors, errors
+
+
+def test_without_readings_karaoke_still_counts_the_syllables(browser, site):
+    page, errors = open_bar(browser, site, "?noreadings")
+    text = "ある春の日俺は運命と出会い"
+    say_line(page, text)
+    kara(page, text=text, game="g.exe", beats=4, on=True)
+    marks = kara_marks(page)
+    assert marks[0] == "done" and "now" in marks
+    assert not errors, errors
+
+
+def test_karaoke_s_pace_started_again_for_a_game_or_all(browser, site):
+    """"Start the pace again" (the side panel's karaoke menu): the app tells the page one game's, or every game's."""
+    page, errors = open_bar(browser, site)
+    pace = "() => JSON.parse(localStorage.getItem('sluka-desktop-karaoke-pace') || '{}')"
+    page.evaluate("() => localStorage.setItem('sluka-desktop-karaoke-pace', JSON.stringify({'a.exe': 1.1, 'b.exe': 0.9}))")
+    page.reload()
+    page.wait_for_function("() => !document.getElementById('bar').hidden && globalThis.__shapes.length > 0")
+    kara(page, reset="a.exe")
+    assert page.evaluate(pace) == {"b.exe": 0.9}
+    # The next line's pace for a.exe: as a new game's (tuned from scratch, b.exe's kept).
+    text = "ある春の日"
+    say_words(page, text, 4)
+    kara(page, n=1, text=text, game="a.exe", beats=0, on=True)
+    kara(page, n=1, beats=5, pauses=0, on=False, rest=True)
+    say_line(page)
+    kara(page, n=2, text="（安芸倫也(あきともや)）\nある春の日俺は運命と出会い", game="a.exe", beats=0)
+    assert page.evaluate(pace)["b.exe"] == 0.9 and abs(page.evaluate(pace)["a.exe"] - (0.75 + 6 / 5 * 0.25)) < 0.002  # (from 1, not 1.1)
+    kara(page, reset="")
+    assert page.evaluate(pace) == {}
+    assert not errors, errors
+
+
+def test_a_line_heard_is_told_to_the_engine_as_heard(browser, site):
+    """The Audio tab's lines: listened to, not read -- the engine is told, and counts no reading for them."""
+    page, errors = open_bar(browser, site)
+    say_line(page)
+    page.evaluate("(text) => globalThis.__push({ t: 'text', text, heard: true })", "ある春の日俺は運命と出会い")
+    page.wait_for_function("() => globalThis.__calls.filter(([n, b]) => n === 'bar/say' && b.msg.t === 'line').length === 2")
+    lines = [b["msg"] for b in calls(page, "bar/say") if b["msg"]["t"] == "line"]
+    assert "heard" not in lines[0] and lines[1]["heard"] is True
+    assert not errors, errors

@@ -139,6 +139,13 @@ html, body {
   outline-offset: .02em;
 }
 
+/* Karaoke (karaoke.py): a line over the words said, the one being said ringed and glowing -- over their level's
+   colours, and apart from the line under a word of level 3 or 4. */
+.cc { --kara: 120 230 255; }
+.cc.light { --kara: 0 120 190; }
+.w.k-done { box-shadow: inset 0 .09em 0 rgb(var(--kara) / .8); }
+.w.k-now { box-shadow: 0 0 0 .07em rgb(var(--kara)), 0 0 .4em rgb(var(--kara) / .55); transition: box-shadow .08s; }
+
 /* Nothing to show yet: the box says what it is, faintly, so it can be found and placed. */
 .cc.idle { opacity: .62; font-weight: 400; }
 .bar.on .cc.idle { opacity: .9; }

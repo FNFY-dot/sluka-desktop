@@ -77,6 +77,7 @@ globalThis.chrome = {
         return { ok: true, queued: true };
       }
       if (msg.type === 'ankiBrowse') return { ok: true, found: true };
+      if (msg.type === 'translate' && globalThis.__xlate) return globalThis.__xlate(msg);
       if (msg.type === 'translate') return { ok: true, text: 'Fate', alternatives: [{ pos: 'noun', terms: ['Fate', 'destiny'] }] };
       if (msg.type === 'translateSay') return globalThis.__google || { ok: false, error: 'no voice here' };
       if (msg.type === 'ttsSpeak') return globalThis.__cloud || { ok: false, error: 'The cloud voice is out of quota.', code: 'quota' };
@@ -113,7 +114,7 @@ async function api(name, body) {
   return { ok: true };
 }
 /*ENGINE*/
-globalThis.__engine = { headTools, translateWord, lookUp, speakWord, sayLookKey, speakerThere, ankiStateOf, ankiNote, cardSentenceOf, withLines, anki, players, wavSamples, L, setSettings: (s) => { settings = s; }, A };
+globalThis.__engine = { headTools, translateWord, xlateLine, xlatePieces, lookUp, speakWord, sayLookKey, speakerThere, ankiStateOf, ankiNote, cardSentenceOf, withLines, anki, players, wavSamples, L, setSettings: (s) => { settings = s; }, A };
 globalThis.__ready = true;
 </script>
 """
@@ -386,3 +387,34 @@ def test_the_panels_speaker_says_the_word_with_googles_voice(page):
     asked = [m["type"] for m in page.evaluate("() => globalThis.__asked") if m["type"] in ("translateSay", "ttsSpeak")]
     assert asked == ["ttsSpeak", "translateSay"]
     assert page.evaluate("() => globalThis.__errors || null") is None
+
+
+def test_a_game_s_line_translated_for_the_app(page):
+    """The app's line translation (linetrans.py, bar.py translate_line): Google Translate as the word panel asks it,
+    the language found by Google; a long line in pieces of its sentences; the answer to the app, as "xlated"."""
+    put_player(page)
+    page.evaluate("""() => {
+      globalThis.__said.length = 0; globalThis.__asked.length = 0;
+      globalThis.__xlate = (m) => (m.text.includes('fail') ? { ok: false, error: 'Google is pausing.' }
+        : { ok: true, text: `<${m.text.length}>` });
+    }""")
+    run = "(m) => globalThis.__engine.xlateLine(globalThis.__engine.players.get('bar'), m)"
+    page.evaluate(run, {"t": "xlate", "id": 1, "text": "Good\nmorning.", "to": "ja"})
+    asked = page.evaluate("() => globalThis.__asked")
+    assert asked == [{"type": "translate", "text": "Good morning.", "from": "auto", "to": "ja"}]
+    said = [m for _k, m in page.evaluate("() => globalThis.__said")]
+    assert said[-1] == {"t": "xlated", "id": 1, "ok": True, "text": "<13>", "error": ""}
+    # Longer than Google takes at once: its sentences in pieces of 300 at most, joined again (with no space, in Japanese;
+    # with one, in Korean).
+    long = ("This is a sentence that is fairly long. " * 12).strip()
+    pieces = page.evaluate("(t) => globalThis.__engine.xlatePieces(t)", long)
+    assert len(pieces) == 2 and all(len(p) <= 300 for p in pieces) and " ".join(pieces) == long
+    page.evaluate(run, {"t": "xlate", "id": 2, "text": long, "to": "ja"})
+    assert [m for _k, m in page.evaluate("() => globalThis.__said")][-1]["text"] == "".join(f"<{len(p)}>" for p in pieces)
+    page.evaluate(run, {"t": "xlate", "id": 3, "text": long, "to": "ko"})
+    assert [m for _k, m in page.evaluate("() => globalThis.__said")][-1]["text"] == " ".join(f"<{len(p)}>" for p in pieces)
+    # Not translated: said so.
+    page.evaluate(run, {"t": "xlate", "id": 4, "text": "fail", "to": "ja"})
+    assert [m for _k, m in page.evaluate("() => globalThis.__said")][-1] == {"t": "xlated", "id": 4, "ok": False, "text": "",
+                                                                         "error": "Google is pausing."}
+    page.evaluate("() => { globalThis.__xlate = null; }")

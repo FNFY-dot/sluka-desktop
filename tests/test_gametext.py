@@ -303,8 +303,9 @@ class FakeBar:
         self.on = on
         return on
 
-    def inject(self, text, lang=None):
+    def inject(self, text, lang=None, heard=False):
         self.lines.append(text)
+        self.heard = getattr(self, "heard", []) + [heard]
         return {"ok": True}
 
 
@@ -791,7 +792,8 @@ def test_a_hooked_games_lines_and_sound_are_kept_for_cards(setup):
     assert ask(gt, "attach", {"pid": 4242}) == {"ok": True}
     wait_for(lambda: ask(gt, "state")["game"]["state"] == "attached")
     wait_for(lambda: gt.cards.status()["following"]["bar"] == 4242, timeout=5)
-    assert gt.cards.sound.status()["holders"] == {"bar": 4242}
+    # (karaoke, 0.17.2, listens to the hooked game's voice too: the same sound, kept once)
+    wait_for(lambda: gt.cards.sound.status()["holders"] == {"bar": 4242, "karaoke": 4242}, timeout=5)
     wait_for(lambda: host.bar.lines, timeout=10)
     kept = list(gt.cards._lines["bar"])
     assert kept and kept[-1]["text"] == host.bar.lines[-1]
@@ -800,4 +802,4 @@ def test_a_hooked_games_lines_and_sound_are_kept_for_cards(setup):
     assert found["found"] and found["title"] and not found["sound"]  # (no Windows here to give the sound)
     assert ask(gt, "detach") == {"ok": True}
     wait_for(lambda: gt.cards.status()["following"]["bar"] == 0, timeout=5)
-    assert gt.cards.sound.status()["holders"] == {}
+    wait_for(lambda: gt.cards.sound.status()["holders"] == {}, timeout=5)

@@ -2206,6 +2206,13 @@ def run_app(config: Config, page: str = "", api=None, entry=None, runtime=None) 
             host.mpv = MpvBridge(config, players=config.mpv_enabled)
         except Exception:
             log.exception("the mpv bridge could not be set up")
+    if host.games:
+        try:
+            from .social import Social
+
+            host.social = Social(config, host)
+        except Exception:
+            log.exception("Sluka game & social could not be set up")
     if config.anki_enabled:
         try:
             from .ankibridge import AnkiBridge

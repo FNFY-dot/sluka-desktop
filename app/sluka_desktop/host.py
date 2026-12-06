@@ -78,6 +78,9 @@ MIME = {
 MAX_JSON_BODY = 256 * 1024 * 1024
 #: The calls that read a large body as it comes, a piece at a time: files written.
 STREAMED = ("download", "folders/piece")
+#: Sluka social's button in the side panel (0.20.12): hidden -- and Sluka social as if off -- until Sluka's owner agrees
+#: to it; True brings it back as it was.
+SOCIAL_BUTTON_SHOWN = False
 
 _HEAD_TAG = re.compile(rb"<head(\s[^>]*)?>", re.IGNORECASE)
 _HTML_TAG = re.compile(rb"<html(\s[^>]*)?>", re.IGNORECASE)
@@ -152,6 +155,7 @@ class Host:
         self.anki = None  # and the bridge to Anki's review screen
         self.bar = None  # and the floating subtitles (bar.py)
         self.games = None  # and the game text that goes into them (gametext.py)
+        self.social = None  # and Sluka game & social (social.py)
         self.pad = None  # and a game controller for mpv and the floating subtitles (pad.py)
         self.engine = ""  # the window toolkit and web engine, as the shell describes them
         # The family the desktop itself is set in, which is what a page's system-ui means: for the look in mpv.
@@ -302,6 +306,8 @@ class Host:
             "anki": bool(self.anki),
             "bar": bool(self.bar),
             "games": bool(self.games),
+            # Sluka social's button in the side panel: hidden until Sluka social is released.
+            "social": SOCIAL_BUTTON_SHOWN,
         }
         boot.update(self.boot_extra)
         text = "globalThis.__SLUKA_BOOT__ = " + json.dumps(boot, ensure_ascii=False) + ";\n"
@@ -357,6 +363,13 @@ class Host:
                 respond(error_response(404, "game text is not to be had here"))
                 return
             self.games.api(name[6:], req, respond)
+            return
+
+        if name.startswith("social/"):
+            if not self.social:
+                respond(error_response(404, "Sluka game & social is not to be had here"))
+                return
+            self.social.api(name[7:], req, respond)
             return
 
         if name.startswith("dict/"):

@@ -272,9 +272,19 @@ class PlayClock:
         message = {"t": "played", "ms": int(round(played * 1000))}
         try:
             if self._mode == "vision":
-                return bool(self.g.vision.tell_engine(message))
-            bar = getattr(self.g.host, "bar", None)
-            return bool(bar is not None and bar.tell_engine(message))
+                told = bool(self.g.vision.tell_engine(message))
+            else:
+                bar = getattr(self.g.host, "bar", None)
+                told = bool(bar is not None and bar.tell_engine(message))
         except Exception:
             log.exception("the time played could not be told to Sluka's engine")
             return False
+        if told:
+            # And to Sluka game & social: games played with Sluka reading them (its milestones' hours).
+            try:
+                social = getattr(self.g.host, "social", None)
+                if social is not None:
+                    social.add_played(message["ms"])
+            except Exception:
+                log.exception("the time played could not be kept for Sluka game & social")
+        return told

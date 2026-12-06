@@ -842,7 +842,8 @@ def test_downloads_from_the_tab_and_the_model_chosen(audio):
     # The speech detector comes with an engine.
     wait_for(lambda: gt.audio.downloads.installed("engine-cpu") and gt.audio.downloads.installed("vad"), timeout=20)
     assert ask(gt, "audio-download", {"id": "small"})["ok"]
-    wait_for(lambda: gt.audio.downloads.installed("small"), timeout=20)
+    # (chosen just after it is in place: waited for too)
+    wait_for(lambda: gt.audio.downloads.installed("small") and gt.settings["audio_model"] == "small", timeout=20)
     a = audio_state(gt)
     # The general model, chosen as it comes, is not downloaded: the one downloaded is chosen.
     assert gt.settings["audio_model"] == "small" and a["model"]["id"] == "small" and a["engine"]["id"] == "engine-cpu"
@@ -884,6 +885,8 @@ def test_a_game_s_lines_heard_written_and_shown_with_their_sound_for_anki(audio)
     time.sleep(0.5)
     # The second, what Whisper writes over music, is not shown.
     assert gt.host.bar.lines == ["今日はいい天気ですね", "散歩に行こうか"]
+    # Heard, not read: the floating subtitles told, so that they are not counted as words read.
+    assert gt.host.bar.heard[-2:] == [True, True]
     a = audio_state(gt)
     assert a["heard"] == 3 and a["last"]["text"] == "散歩に行こうか" and a["listening"] is True
     assert a["model"]["id"] == "general" and a["engine"]["id"] == "engine-cpu" and a["vad"] is True
@@ -1066,10 +1069,12 @@ def segments_with(pcm, pause, most=10.0):
 
 
 def test_the_window_a_line_is_heard_in():
-    assert speech.window_for(1.5) == 256      # (the least: shorter is heard worse)
-    assert speech.window_for(3.0) == 256
-    assert speech.window_for(10.0) == 576     # (its 10 seconds and one more, 50 steps a second)
-    assert speech.window_for(29.0) == 0       # (the whole 30 seconds)
+    # 5 seconds: 250 of Whisper's steps (50 a second), in 32s: 256.
+    assert speech.window_for(1.5, 5) == 256 and speech.window_for(3.0, 5) == 256
+    assert speech.window_for(10.0, 5) == 576      # (a longer line: its 10 seconds and one more)
+    assert speech.window_for(3.0, 15) == 768 and speech.window_for(20.0, 15) == 1056
+    assert speech.window_for(3.0, 30) == 0        # (Whisper's own 30 seconds)
+    assert speech.window_for(29.0, 5) == 0
 
 
 GTX_1660_BENCH = """ggml_cuda_init: found 1 CUDA devices:
@@ -1116,15 +1121,15 @@ def test_test_my_pc_measures_and_advises(audio):
         wait_for(lambda: audio_state(gt)["bench"].get("state") in ("done", "failed"))
         return audio_state(gt)["bench"]
 
-    # A GTX 1660 with whisper.cpp's own NVIDIA build: a line's own length keeps up; the build said to be older.
+    # A GTX 1660 with whisper.cpp's own NVIDIA build: the 5-second window keeps up; the build said to be older.
     b = tested()
     assert ran[0][0].endswith("whisper-bench.exe") and "-ng" not in ran[0]
     assert ran[0][ran[0].index("-m") + 1].endswith("ggml-large-v3-turbo-q5_0.bin")
-    assert b["advice"] == "line" and b["full_ms"] == 4239 and b["line_ms"] == 756
+    assert (b["advice"], b["full_ms"], b["mid_ms"], b["line_ms"]) == ("5", 4239, 2189, 756)
     assert "built this NVIDIA engine for older cards (architecture 520)" in b["text"] and b["card"] == "NVIDIA GeForce GTX 1660"
-    # A quick card, with a build for it: the whole window, and nothing said of the build.
+    # A quick card, with a build for it: Whisper's own 30 seconds, and nothing said of the build.
     b = tested()
-    assert b["advice"] == "full" and "older" not in b["text"]
+    assert b["advice"] == "30" and "older" not in b["text"]
     # Too slow even so: a smaller model.
     assert tested()["advice"] == "smaller"
     b = tested()
@@ -1134,15 +1139,15 @@ def test_test_my_pc_measures_and_advises(audio):
     assert "Stop listening first" in ask(gt, "audio-test")["error"]
 
 
-def test_each_line_is_heard_in_a_window_of_its_own_length_or_the_whole(audio):
-    gt = audio.build(answers=["一。"])
+def test_each_line_is_heard_in_the_window_chosen(audio):
+    gt = audio.build(answers=["一。"], settings={"audio_window": "5"})
     install(gt, "engine-cpu", "general")
     game = listening(gt)
     game.play(say(1.5) + hush(1.2))
     wait_for(lambda: gt.host.bar.lines, timeout=15)
     asked = [e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]
     assert asked[0]["fields"]["audio_ctx"] == "256"
-    ask(gt, "settings", {"settings": {"audio_window": "full"}})
+    ask(gt, "settings", {"settings": {"audio_window": "30"}})
     game.play(say(1.5) + hush(1.2))
     wait_for(lambda: len([e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]) == 2, timeout=15)
     asked = [e for e in log_of(gt.audio.downloads.target("general")) if "fields" in e]
@@ -1200,10 +1205,14 @@ def test_the_card_the_engine_uses_is_said(audio):
 def test_line_timing_settings_and_their_choices(audio):
     gt = audio.build()
     t = audio_state(gt)["timing"]
-    assert t == {"pause": 0.9, "longest": 10.0, "window": "line", "join": True, "behind": 20.0}
-    got = ask(gt, "settings", {"settings": {"audio_pause": "1.5", "audio_longest": "15", "audio_window": "full",
+    # Whisper's own 30-second window by default: the most accurate.
+    assert t == {"pause": 0.9, "longest": 10.0, "window": 30.0, "join": True, "behind": 20.0}
+    got = ask(gt, "settings", {"settings": {"audio_pause": "1.5", "audio_longest": "15", "audio_window": "15",
                                             "audio_join": False, "audio_behind": "60"}})["settings"]
     assert (got["audio_pause"], got["audio_longest"], got["audio_window"], got["audio_join"], got["audio_behind"]) == \
-        ("1.5", "15", "full", False, "60")
-    got = ask(gt, "settings", {"settings": {"audio_pause": "0.1", "audio_window": "half", "audio_behind": "1"}})["settings"]
-    assert (got["audio_pause"], got["audio_window"], got["audio_behind"]) == ("1.5", "full", "60")
+        ("1.5", "15", "15", False, "60")
+    assert audio_state(gt)["timing"]["window"] == 15.0
+    got = ask(gt, "settings", {"settings": {"audio_pause": "0.1", "audio_window": "line", "audio_behind": "1"}})["settings"]
+    assert (got["audio_pause"], got["audio_window"], got["audio_behind"]) == ("1.5", "15", "60")
+    ask(gt, "settings", {"settings": {"audio_window": "5"}})
+    assert audio_state(gt)["timing"]["window"] == 5.0

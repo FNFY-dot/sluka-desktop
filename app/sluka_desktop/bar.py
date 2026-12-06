@@ -61,6 +61,9 @@ class BarPlayer:
         self.path = "bar"
 
     def send(self, message: dict) -> bool:
+        if message.get("t") == "xlated":
+            # A line's translation, asked for by the app (translate_line): its answer, not the page's.
+            return self.bar._translated(message)
         return self.bar.to_page({"t": "engine", "msg": message})
 
     def close(self) -> None:
@@ -79,6 +82,9 @@ class Bar:
         #: Sluka mode (pad.py): None where the controller's switch is not used; else whether it is on, for the page's badge.
         self.pad_mode: bool | None = None
         self._lock = threading.RLock()
+        #: Lines' translations asked of the engine (translate_line): their number -> [answered, the answer].
+        self._xlate: dict[int, list] = {}
+        self._xlate_n = 0
         self._queue: collections.deque = collections.deque(maxlen=QUEUE_MOST)
         self._waiting: list[tuple[float, callable]] = []
         self._last_poll = 0.0
@@ -234,6 +240,38 @@ class Bar:
             player.close()
             engine.player_gone(player)
 
+    def translate_line(self, text: str, to: str, timeout: float = 12.0) -> dict:
+        """A line put into ``to`` (a language of Sluka's) by Sluka's engine, as its word panel's Translate does --
+        Google Translate, the language it is in found by Google (game text's line translation, linetrans.py).
+        {"ok", "text", "error"}; not ok where the bar's page or its engine is not there, or no answer came in time."""
+        with self._lock:
+            self._xlate_n += 1
+            n = self._xlate_n
+            waits = self._xlate
+            done = threading.Event()
+            waits[n] = [done, None]
+        try:
+            if not self.tell_engine({"t": "xlate", "id": n, "text": str(text or "")[:TEXT_MOST], "to": str(to or "")}):
+                return {"ok": False, "text": "", "error": "the floating subtitles are not on, so Sluka’s engine is not there"}
+            if not done.wait(timeout):
+                return {"ok": False, "text": "", "error": "Google Translate did not answer in time"}
+            with self._lock:
+                answer = waits[n][1] or {}
+            return {"ok": bool(answer.get("ok")) and bool(str(answer.get("text") or "").strip()),
+                    "text": str(answer.get("text") or "").strip(), "error": str(answer.get("error") or "")}
+        finally:
+            with self._lock:
+                waits.pop(n, None)
+
+    def _translated(self, message: dict) -> bool:
+        with self._lock:
+            wait = self._xlate.get(message.get("id"))
+            if wait is None:
+                return True
+            wait[1] = message
+        wait[0].set()
+        return True
+
     def tell_engine(self, message: dict) -> bool:
         """A message to Sluka's engine as the bar's own, from the app (the play clock, playclock.py): only while the
         bar's page is there and has said hello to it."""
@@ -245,13 +283,17 @@ class Bar:
         engine.incoming(player, message)
         return True
 
-    def inject(self, text: str, lang: str | None = None) -> dict:
+    def inject(self, text: str, lang: str | None = None, heard: bool = False) -> dict:
         """A line from another program, for the bar to show; ``lang`` (ja, zh, ...) where it is in another of the
         languages you learn than the one Sluka is set to.  Empty text clears the bar."""
         text = str(text or "").replace("\r\n", "\n").replace("\r", "\n").strip()[:TEXT_MOST]
         message = {"t": "text", "text": text, "at": time.time()}
+        if heard:
+            message["heard"] = True  # (the Audio tab's: listened to, not read -- not counted as words read)
         if lang and isinstance(lang, str) and len(lang) <= 16 and lang.replace("-", "").replace("_", "").isalnum():
             message["lang"] = lang
+        elif lang == "":
+            message["lang"] = ""  # (back to the one Sluka is set to, after a line in another)
         with self._lock:
             self._last_text = text
             self._last_lang = message.get("lang")
@@ -306,7 +348,7 @@ class Bar:
                 return
             if name == "text":
                 # /__sluka__/api/bar/text?text=...&lang=ja
-                respond(json_response(self.inject(req.query.get("text", ""), req.query.get("lang"))))
+                respond(json_response(self.inject(req.query.get("text", ""), req.query.get("lang") or None)))
             elif name == "status":
                 respond(json_response(self.status()))
             else:
@@ -339,7 +381,7 @@ class Bar:
             return
         if name == "text":
             lang = args.get("lang")
-            respond(json_response(self.inject(args.get("text", ""), lang if isinstance(lang, str) else None)))
+            respond(json_response(self.inject(args.get("text", ""), lang if isinstance(lang, str) and lang else None)))
         elif name in ("toggle", "show", "hide"):
             on = (not self.on) if name == "toggle" else (name == "show")
             respond(json_response({"on": self.set_on(on)}))

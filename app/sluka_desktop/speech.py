@@ -1200,16 +1200,22 @@ class ServerError(Exception):
     pass
 
 
-#: Whisper hears in windows of 30 seconds -- 1500 of its encoder's steps, 50 a second.  A line heard in a window of
-#: its own length (and a second more) takes a fraction of the time: "Each line's own length" (Audio settings).
+#: Whisper hears in windows of 30 seconds -- 1500 of its encoder's steps, 50 a second -- the window it learnt in, and
+#: hears best in.  A shorter one is quicker, a share of the time (Audio settings, "Window": 5, 15 or 30 seconds), but a
+#: large model can then miss words; a line longer than its window is heard in one its length and a second more.
 WINDOW_STEPS = 1500
-WINDOW_LEAST = 256
 
 
-def window_for(seconds: float) -> int:
-    """The window a line of ``seconds`` is heard in (whisper.cpp's audio_ctx): 0 for the whole 30 seconds."""
-    steps = int(math.ceil((seconds + 1.0) * 50 / 32.0)) * 32
-    steps = max(WINDOW_LEAST, steps)
+def _steps(seconds: float) -> int:
+    return int(math.ceil(seconds * 50 / 32.0)) * 32
+
+
+def window_for(seconds: float, least: float = 5.0) -> int:
+    """The window a line of ``seconds`` is heard in, the window chosen being ``least`` seconds (whisper.cpp's
+    audio_ctx): 0 for the whole 30 seconds."""
+    if least >= 30:
+        return 0
+    steps = max(_steps(least), _steps(seconds + 1.0))
     return 0 if steps >= WINDOW_STEPS else steps
 
 
@@ -1431,7 +1437,7 @@ SENTENCE_ENDS = "。！？!?.…‥♪～~」』）)\"'”"
 #: Audio settings' line timing: their choices (gametext.AUDIO_CHOICES) and what each means.
 PAUSES = ("0.45", "0.7", "0.9", "1.2", "1.5")
 LONGEST = ("6", "10", "15")
-WINDOWS = ("line", "full")
+WINDOWS = ("5", "15", "30")
 BEHIND = ("10", "20", "60")
 BENCH_SECONDS = 600.0
 
@@ -1505,6 +1511,10 @@ class SpeechText:
         self.engine_info: dict = {}
         self.bench: dict = {}
         self._bench_runner = bench_runner or _run
+        #: Karaoke's checks after a line (karaoke.py): a server of their own, started at the first, one at a time.
+        self._checker: Server | None = None
+        self._checker_for: tuple | None = None
+        self._check_lock = threading.Lock()
         self._downloaded_before = {i for i in CATALOGUE if self.downloads.installed(i)}
 
     # -------------------------------------------------------------- this computer
@@ -1595,7 +1605,7 @@ class SpeechText:
                 return default
 
         return {"pause": number("audio_pause", 0.9), "longest": number("audio_longest", 10.0),
-                "window": settings.get("audio_window") or "line", "join": settings.get("audio_join", True) is not False,
+                "window": number("audio_window", 30.0), "join": settings.get("audio_join", True) is not False,
                 "behind": number("audio_behind", BEHIND_MOST)}
 
     def ask_lang(self, model: str) -> str:
@@ -1692,6 +1702,7 @@ class SpeechText:
         if not running:
             return {"ok": False, "error": "That program is not running any more."}
         self.stop(quiet=True)
+        self.stop_checker()  # (the graphics card for listening)
         with self._lock:
             self.target = self._target_for(pid)
             self.picking = 0.0
@@ -1822,6 +1833,7 @@ class SpeechText:
 
     def close(self) -> None:
         self.stop(quiet=True)
+        self.stop_checker()
         self.downloads.close()
 
     # -------------------------------------------------------------- hearing
@@ -2012,7 +2024,7 @@ class SpeechText:
             code = self.ask_lang(model)
             started = time.monotonic()
             try:
-                window = window_for(seconds) if timing["window"] == "line" else 0
+                window = window_for(seconds, timing["window"])
                 answer = server.ask(gamesound.wav(to_16k(pcm, rate), 16000), code, window)
             except ServerError as err:
                 if stop.is_set():
@@ -2049,6 +2061,51 @@ class SpeechText:
                 self.g._deliver("audio", shown, force=shown != text or not (text == previous and at - when < 3.0),
                                 at=start, game=game)
             self.g._changed()
+
+    # -------------------------------------------------------------- karaoke's check after a line
+
+    def heard_text(self, pcm: bytes, rate: int) -> str | None:
+        """What the speech model heard in a line's sound, for karaoke (karaoke.py: did the voice say the line?): None
+        where it cannot be had now -- nothing downloaded, the Audio tab listening, the engine not starting."""
+        if not self.here or self.listening or not pcm:
+            return None
+        engine, _ = self.engine()
+        model, _ = self.model()
+        if not engine or not model:
+            return None
+        code = self.ask_lang(model)
+        seconds = len(pcm) / 2 / rate
+        with self._check_lock:
+            want = (engine, model, code)
+            server = self._checker
+            if server is None or not server.alive or self._checker_for != want:
+                if server is not None:
+                    server.stop()
+                gpu = bool(CATALOGUE[engine].get("gpu"))
+                vad = self.downloads.target("vad") if self.downloads.installed("vad") else None
+                server = self._server_factory(self.downloads.server_exe(engine), self.downloads.target(model), code, gpu=gpu,
+                                              vad=vad, threads=threads_for(gpu), procs=getattr(self.g, "procs", None))
+                try:
+                    server.start()
+                except ServerError as err:
+                    log.warning("karaoke's check: the speech engine could not start (%s)", err)
+                    server.stop()
+                    self._checker, self._checker_for = None, None
+                    return None
+                self._checker, self._checker_for = server, want
+            try:
+                answer = server.ask(gamesound.wav(to_16k(pcm, rate), 16000), code,
+                                    window_for(seconds, self.timing()["window"]))
+            except ServerError as err:
+                log.warning("karaoke's check: %s", err)
+                return None
+        return clean_heard(answer, code) or str(answer.get("text") or "")
+
+    def stop_checker(self) -> None:
+        with self._check_lock:
+            server, self._checker, self._checker_for = self._checker, None, None
+        if server is not None:
+            server.stop()
 
     # -------------------------------------------------------------- "Test my PC"
 
@@ -2101,17 +2158,22 @@ class SpeechText:
             result.update(state="failed", error="The test did not finish" + (f": {' / '.join(last)}" if last else "") + ".")
         else:
             word = times.get("word_ms", 0.0)
-            # A line of 3 seconds, of about 20 words: in the whole window, and in one its own length.
-            full = times["encode_ms"] + 20 * word
-            line = times["encode_ms"] * window_for(3.0) / WINDOW_STEPS + 20 * word
-            result.update(encode_ms=round(times["encode_ms"]), word_ms=round(word, 2), full_ms=round(full), line_ms=round(line))
-            if full <= 1500:
-                result.update(advice="full", text="This PC writes a line down quickly even in the whole 30-second window: "
-                              "“Full 30 seconds” gives the best accuracy here.")
-            elif line <= 2000:
-                result.update(advice="line", text="“Each line’s own length” keeps up here; the whole window would not.")
+            # A line of 3 seconds, of about 20 words, in each window: 30 seconds (Whisper's own), 15, 5.
+            took = {w: times["encode_ms"] * ((window_for(3.0, w) or WINDOW_STEPS) / WINDOW_STEPS) + 20 * word for w in (30, 15, 5)}
+            result.update(encode_ms=round(times["encode_ms"]), word_ms=round(word, 2), full_ms=round(took[30]),
+                          mid_ms=round(took[15]), line_ms=round(took[5]))
+            if took[30] <= 1500:
+                result.update(advice="30", text="This PC keeps up in Whisper’s own 30-second window, its most accurate: "
+                              "keep it.")
+            elif took[15] <= 1500:
+                result.update(advice="15", text="The 15-second window keeps up here, and misses few words; the 30-second "
+                              "one would fall behind.")
+            elif took[5] <= 2000:
+                result.update(advice="5", text="Only the 5-second window keeps up here with this model; it is the "
+                              "quickest, but a large model can miss words in it.  A smaller model in a longer window is "
+                              "worth a try.")
             else:
-                result.update(advice="smaller", text="Even a line’s own length is slow here with this model: a smaller "
+                result.update(advice="smaller", text="Even the 5-second window is slow here with this model: a smaller "
                               "model (Small, or Base) keeps up.")
             if gpu and said.get("gpu") is False:
                 result["text"] += "  The NVIDIA engine found no NVIDIA card it can use: an NVIDIA driver from 2023 or later is needed."

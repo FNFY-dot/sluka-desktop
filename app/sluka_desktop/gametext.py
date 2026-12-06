@@ -44,7 +44,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import ankicards, hotkeys, lensask, ocrtext, playclock, popups, speech, textfilter, texthook, vision, winproc
+from . import ankicards, hotkeys, karaoke, lensask, linetrans, ocrtext, playclock, popups, speech, textfilter, texthook, vision, winproc
 from .host import Request, error_response, json_response
 
 log = logging.getLogger("sluka.games")
@@ -99,9 +99,17 @@ DEFAULTS = {
     # ... and its line timing (Audio settings): for every PC, quick or slow
     "audio_pause": "0.9",       # the pause that ends a line, in seconds: speech.PAUSES
     "audio_longest": "10",      # the longest a line is, in seconds: speech.LONGEST
-    "audio_window": "line",     # the window a line is heard in: its own length, or Whisper's whole 30 seconds
+    "audio_window": "30",       # the window a line is heard in, in seconds: Whisper's own 30, or 15 or 5 (quicker)
     "audio_join": True,         # a piece said just after a line that did not end a sentence: joined to it
     "audio_behind": "20",       # how late a line may still be shown, in seconds: speech.BEHIND
+    # Karaoke (karaoke.py): the words of the Game, Screen and Clipboard tabs' lines lit as the game's voice says them
+    "karaoke": True,
+    "karaoke_check": False,     # the speech model checks, after each line, that the voice said it (for the pace)
+    # Line translation (linetrans.py): the Game, Screen and Clipboard tabs' lines put into a language of Sluka's
+    "translate_games": {},      # game by game: its program's name -> the language ("sakura.exe": "ja"); none: as they come
+    "translate_lang": "",       # the language last chosen, offered first for the next game ("": Sluka's own)
+    # Sluka game & social (the side panel's fourth button): on or off; its features to come
+    "social": False,
 }
 #: The screen's settings that are one of a few.
 OCR_CHOICES = {"ocr_engine": ocrtext.READERS, "ocr_mode": ocrtext.MODES, "ocr_vertical": ocrtext.DIRECTIONS,
@@ -274,6 +282,10 @@ class GameText:
         self.cards = cards if cards is not None else ankicards.Cards(self)
         #: Audio subtitles: what a game's characters say, heard (the Audio tab).
         self.audio = speech.SpeechText(self, **(audio or {}))
+        #: Karaoke: the floating subtitles' words lit as the game's voice says them.
+        self.karaoke = karaoke.Karaoke(self)
+        #: Line translation: a game's lines put into the language you learn, for the floating subtitles.
+        self.translate = linetrans.LineTranslate(self)
         #: How long a game is played, half of it listening on Sluka's Home page (told to the engine a minute at a time).
         try:
             self.play: playclock.PlayClock | None = playclock.PlayClock(self)
@@ -343,6 +355,13 @@ class GameText:
                     continue
                 if out[key] is None:
                     del out[key]
+            elif key == "translate_games":
+                games = linetrans.clean_games(value)
+                if games is not None:
+                    out[key] = games
+            elif key == "translate_lang":
+                if isinstance(value, str) and (not value or linetrans.LANG_ID.match(value)):
+                    out[key] = value
             elif isinstance(default, bool):
                 if isinstance(value, bool):
                     out[key] = value
@@ -402,6 +421,14 @@ class GameText:
             self.audio.close()
         except Exception:
             log.exception("audio subtitles could not be stopped")
+        try:
+            self.karaoke.close()
+        except Exception:
+            log.exception("karaoke could not be stopped")
+        try:
+            self.translate.close()
+        except Exception:
+            log.exception("line translation could not be stopped")
         try:
             self.cards.close()
         except Exception:
@@ -1041,18 +1068,51 @@ class GameText:
             if not force and text == self._last_shown:
                 return  # on the bar already: a game drawing its line again, a copy made twice
             self._last_shown = text
+        lang = ""
+        if source in linetrans.MODES:
+            try:
+                lang = self.translate.target(source)
+            except Exception:
+                log.exception("line translation: the game's language could not be had")
+        if lang:
+            # Put into the game's language first (in turn, never holding the game's text up); shown once it is.
+            card_game = game if game is not None else self._card_game() if source == "game" else None
+            when = at if at is not None else self.cards.clock() if hasattr(self.cards, "clock") else None
+            self.translate.take(source, text, lang, lambda said, said_lang: self._show(source, said, when, card_game,
+                                                                                       said_lang, translated=bool(said_lang)))
+            return
+        self._show(source, text, at, game if game is not None else self._card_game() if source == "game" else None, "")
+
+    def _show(self, source: str, text: str, at: float | None, game: dict | None, lang: str, translated: bool = False) -> None:
+        """A line on the bar (put into ``lang`` where ``translated``), kept for its card, followed by karaoke, and
+        copied where asked."""
+        with self._lock:
             self.last_line = {"text": text[:500], "at": time.time(), "from": source}
+            if translated:
+                self.last_line["translated"] = lang
             copy = self.settings["copy"] and source in ("game", "screen")
         bar = getattr(self.host, "bar", None)
         if bar is not None:
             try:
-                bar.inject(text)
+                told = self.translate.bar_lang(lang if translated else "")
+                heard = source == "audio"  # (listened to, not read: not counted as words read)
+                if told is None:
+                    bar.inject(text, heard=heard) if heard else bar.inject(text)
+                else:
+                    bar.inject(text, told, heard=heard) if heard else bar.inject(text, told)
             except Exception:
                 log.exception("a line could not be shown")
             try:
-                self.cards.line("bar", text, game if game is not None else self._card_game() if source == "game" else None, at=at)
+                self.cards.line("bar", text, game, at=at)
             except Exception:
                 log.exception("a line could not be kept for its card")
+            try:
+                if translated:
+                    self.karaoke.skip()  # (the voice says the line in its own language: nothing to light)
+                else:
+                    self.karaoke.line(source, text, at)
+            except Exception:
+                log.exception("karaoke: a line could not be followed")
         if copy:
             clipboard = self._clipboard()
             if clipboard is not None:
@@ -1261,6 +1321,10 @@ class GameText:
             self.audio.tick(now)
         except Exception:
             log.exception("game text: audio subtitles could not be looked at")
+        try:
+            self.karaoke.tick(now)
+        except Exception:
+            log.exception("game text: karaoke could not be looked at")
         play = self.play
         if play is not None:
             try:
@@ -1300,6 +1364,7 @@ class GameText:
             self.cards.follow("bar", hooked)
             self.cards.follow("vision", read)
             self.cards.follow("audio", self.audio.listened_pid() if self.settings.get("mode") == "audio" else 0)
+            self.cards.follow("karaoke", self.karaoke.pid())
         except Exception:
             log.exception("a game's sound could not be followed")
 
@@ -1448,6 +1513,15 @@ class GameText:
                 "vision": self.vision.state(),
             }
         try:
+            out["karaoke"] = self.karaoke.state()
+        except Exception:
+            out["karaoke"] = None
+        try:
+            out["translate"] = self.translate.state()
+        except Exception:
+            log.exception("game text: line translation's state could not be had")
+            out["translate"] = None
+        try:
             out["audio"] = self.audio.state()
         except Exception:
             log.exception("game text: audio subtitles' state could not be had")
@@ -1467,6 +1541,8 @@ class GameText:
                 "screen": self.screen.brief(),
                 "vision": self.vision.brief(),
                 "audio": self.audio.brief(),
+                "karaoke": bool(self.settings.get("karaoke", True)),
+                "social": bool(self.settings.get("social", False)),
             }
 
     def status(self) -> dict:
@@ -1626,6 +1702,13 @@ class GameText:
             result = self.vision.toggle_freeze(str(args.get("mode") or ""))
         elif name == "vision-keys-listen":
             result = self.vision.listen(bool(args.get("on")))
+        elif name == "karaoke-reset":
+            result = self.karaoke.reset()
+        elif name == "translate-game":
+            game = args.get("game")
+            game = game if isinstance(game, str) and game else self.translate.game()
+            lang = args.get("lang")
+            result = self.translate.set_game(game, lang if isinstance(lang, str) else "")
         elif name.startswith("audio-"):
             result = self._audio_call(name[len("audio-"):], args)
             if result is None:

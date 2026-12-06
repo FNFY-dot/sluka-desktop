@@ -44,6 +44,8 @@
 
   const WORDS = [['安芸', 0], ['倫也', 0], ['あき', 0], ['ともや', 0], ['ある', 1], ['春', 3], ['の', 6, true], ['日', 5], ['俺', 4], ['は', 6, true], ['運命', 2], ['と', 1], ['出会い', 1]];
   const status = new Map(WORDS.map(([w, st]) => [w, st]));
+  const READINGS = { 安芸: 'アキ', 倫也: 'トモヤ', あき: 'アキ', ともや: 'トモヤ', ある: 'アル', 春: 'ハル', の: 'ノ', 日: 'ヒ', 俺: 'オレ',
+    は: 'ハ', 運命: 'ウンメイ', と: 'ト', 出会い: 'デアイ' };
 
   function tokens(text) {
     const toks = [];
@@ -127,7 +129,12 @@
       const m = body.msg;
       setTimeout(() => {
         if (m.t === 'hello') engine({ t: 'ready', v: 2, lang: 'ja', lang_name: 'Japanese', quiet: true, look });
-        else if (m.t === 'line') engine({ t: 'tokens', id: m.id, toks: tokens(m.text) });
+        else if (m.t === 'line') {
+          const toks = tokens(m.text);
+          engine({ t: 'tokens', id: m.id, toks });
+          // How each word is read, as the engine tells the bar (for its karaoke).
+          if (!params.has('noreadings')) engine({ t: 'readings', id: m.id, rds: toks.map((t) => READINGS[t.key] || '') });
+        }
         else if (m.t === 'lookup') {
           // With ?anki, Settings → Anki has the panel's button on: a pinned panel has its Anki key.
           const anki = params.has('anki') && m.pin ? { anki: { state: 'add', title: 'Add to Anki, into Sluka::Japanese (P)', icon: ANKI_ICON, key: 'p' } } : {};

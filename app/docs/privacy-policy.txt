@@ -1,0 +1,112 @@
+# Sluka social privacy policy
+
+This policy explains what Sluka social (the social features of Sluka Desktop: profiles, levels and achievements, secret rivals, the level ranking, groups and reports) receives about you, why, who sees it, how long it is kept, and what you can do about it.
+
+Who is responsible: Sluka social is run by [name or company], [postal address], reachable at help@sluka.app ("we"). Under the EU General Data Protection Regulation (GDPR), we are the controller of the data described here.
+
+For now, Sluka social is a preview. Everything it shows is worked out and kept on your computer, and nothing is sent to us. This policy describes what will happen once Sluka social is online. Until then, wherever it says "kept on our server", read "kept on your computer only".
+
+## What stays on your computer
+
+Sluka Desktop and the Sluka extension keep your learning on your own computer: the words you know and are learning, what you read and watch, subtitles, game text, audio, your Anki cards, dictionaries, your settings, and each day's records. Sluka social never sends any of that. It sends only the totals listed below. Your licence key itself is never sent to Sluka social, only proof that it is valid.
+
+## What Sluka social receives and keeps
+
+### Your account
+
+- With a licence: an identifier for your licence (not the key itself), the name your licence claimed on Sluka's scoreboard, and a secret pass your device proves itself with.
+- Without a licence: the name you choose, and your password, stored only as a salted one-way hash that nobody, including us, can read back. We do not ask for an email address, so a forgotten password cannot be recovered.
+- Your confirmation that you are 16 or older (to have an account) and, to use pictures and banners, 18 or older. This is a yes, never your date of birth.
+- Your acceptance of this policy and the community guidelines: when you accepted them, and which versions. If either changes, you are asked to accept them again before using Sluka social.
+
+### Your profile
+
+- Your name, level, EXP and prestige, the frame, title and stone you choose, and the date you joined.
+- The picture and banner you upload (licence holders aged 18 or older only), and how each sits in its frame (the part of it shown, and its zoom).
+- The colours you choose for your profile: your level bar, your EXP per day chart and your numbers' icons.
+- Your choices about what others may see (each number, your reading-to-listening ratio, your achievements, your milestones, your languages) and whether you appear on the level ranking.
+
+### Your learning numbers
+
+- For each language you learn: total words read, time listened, Anki reviews, words known, time spent learning, and time spent reading (for your reading-to-listening ratio).
+- Day-by-day totals for about the last ten weeks (time learning, words read, time listened, Anki reviews, new words known), used for your secret rival, your EXP per day, the level ranking by EXP gained, and the charts of groups that share numbers.
+- The same totals week by week and month by month, used for the level ranking by EXP gained and the weekly, monthly and all-time charts of groups that share numbers.
+- Your streaks, your best single day for reading, listening and Anki, the longest time you were away before learning again, and whether you have had a day that beat your best for both reading and listening, used for milestones.
+- Your best place in a day's EXP ranking (as each day ends), used for milestones.
+- The days on which you looked at someone else's profile (only the days, never whose profile; the last seven at most), used for milestones.
+- The total time you have played games with Sluka reading their text, used for milestones.
+- The secret milestones you have found and when, and the frame styles you have tried. To find some of them, Sluka Desktop notices when you look up a word on an Anki card or in mpv, or watch in mpv with Sluka, together with the hour on your device, to tell whether it is night; only the milestones found are kept, never which word, what you watched or the hour.
+- The languages you learn.
+
+These are the numbers Sluka already counts on your devices. We use them to work out your level, achievements, milestones, ranking and rival.
+
+### Groups
+
+- The groups you make or join, when you joined, your role, and your requests to join.
+- Each group's name, tags, picture, banner and settings.
+- In a group that shares numbers, your agreement to show your numbers to that group's members.
+
+### Reports and moderation
+
+- If you report someone: who reported, who or what was reported, your reason, the time, and a copy of the reported content as it was then.
+- If you are reported: the same, together with the moderators' decisions, their reasons, and any appeal.
+- If you are suspended or banned: since when, until when (a ban has no end), why, and your appeals with their answers.
+- If you are a moderator: that you are one, and each decision you make (what, about whom, why, when), in the moderators' log. Moderator keys are kept only as a fingerprint, never as the key.
+
+### Technical data
+
+- How often the app sends your numbers: about every two hours, and when it starts, when you open Sluka social (no more than once in half an hour) and when it closes.
+- When the app connects: your IP address, the app's version and the time of each request, kept in server logs for security and to prevent abuse (for example, limiting how many accounts can be made).
+- No advertising identifiers, no tracking cookies, no analytics or advertising networks.
+
+## Who sees what
+
+- Everyone on Sluka social sees your name, level and prestige, frame, title and stone, the colours you chose, your picture and banner once a moderator has approved them, and the public groups you are in. They also see your milestones, unless you hide them (in Customize). You appear on the level ranking unless you turn that off. While you are on it, others can also see the EXP you earned on each of the last 30 days, and in all over the last day, 7 days, 30 days, 6 months and year.
+- Only where you turn its switch on (in Customize, on your profile): each of your numbers, your reading-to-listening ratio, your achievements and your languages. All of these start hidden.
+- Members of a group that shares numbers see your words read, hours listened, Anki reviews and words known, your EXP, and your words read, hours listened, time spent learning and EXP day by day (the last 30 days), week by week and month by month (in the group's leaderboard and charts, where they are added to the other members'). You agreed to this when joining, and leaving the group ends it.
+- Your secret rival never learns who you are. They see percentages only, as you do.
+- Moderators see what they need to handle reports and appeals. A reported person is not told who reported them.
+
+We do not sell or rent your data, and we do not share it for advertising. Our hosting provider, [hosting provider], stores the data and pictures on our behalf, under contract, on servers in the European Union. We disclose data where the law requires it, and we report child sexual abuse material to the competent authorities.
+
+## Why we use it (legal bases)
+
+- To provide the features you choose to use: performance of our terms with you (GDPR Article 6(1)(b)).
+- To show your numbers to a group that shares them: your consent, given when you join (Article 6(1)(a)). You can withdraw it at any time by leaving the group.
+- To keep Sluka social safe (moderation, reports, abuse prevention and server logs): our legitimate interest in a safe service (Article 6(1)(f)).
+- Where the law requires something of us: legal obligation (Article 6(1)(c)).
+
+## How long we keep it
+
+- Account and profile: until you delete your account, then erased within 30 days (and from backups within 90 days).
+- Learning numbers: day-by-day totals for the last ten weeks only; week-by-week, month-by-month and overall totals until you delete your account.
+- Reports and moderation records: 12 months after the case is closed, or longer only while a restriction is still in force or where needed to establish or defend legal claims.
+- Server logs: 30 days.
+- Pictures and banners that are removed or not approved: erased within 30 days.
+
+## Your rights
+
+Under the GDPR you may:
+
+- obtain a copy of your data;
+- have it corrected;
+- have it erased (delete your account in Sluka Desktop, or ask us);
+- restrict or object to its use;
+- take it elsewhere (portability);
+- withdraw your consent at any time.
+
+To do any of this, write to help@sluka.app. We answer within one month. You may also complain to a data protection authority, such as the one where you live.
+
+## Children
+
+Sluka social is not for anyone under 16, and we do not knowingly gather personal data from children under that age. If you are a parent or guardian and think your child has given us personal data, write to us at help@sluka.app and we will erase it. Pictures and banners are only for users aged 18 or older.
+
+## Security
+
+Connections are encrypted, passwords are stored only as hashes, only moderators can reach the moderation tools, and we collect no more than the features need.
+
+## Changes to this policy
+
+Before an important change takes effect, we will tell you in Sluka Desktop.
+
+Last updated: 5 December 2026.

@@ -378,6 +378,9 @@ class MpvBridge:
         #: Player processes seen running: when first seen, and whether they were spoken of.
         self._strays: dict[int, dict] = {}
         self._rounds = 0
+        #: The app's own questions to the engine (ask): their number -> [answered, the answer].
+        self._asked: dict[int, list] = {}
+        self._asked_n = 0
 
     # ------------------------------------------------------------ life
 
@@ -713,6 +716,38 @@ class MpvBridge:
 
     # ------------------------------------------------------------ the engine's side
 
+    #: The name the app's own questions go to the engine under: no player's (a player's name is a socket's path).
+    APP = "app"
+
+    def ask(self, message: dict, timeout: float = 15.0) -> dict | None:
+        """A question of the app's own to Sluka's engine (the hidden page's mpv-engine.js, ``appAsk``) -- one that
+        Sluka's own code answers, as Sluka social's numbers (social.py): its answer, or None where the engine is not
+        there or did not answer in time."""
+        if not self.engine_alive():
+            return None
+        with self._lock:
+            self._asked_n += 1
+            n = self._asked_n
+            done = threading.Event()
+            self._asked[n] = [done, None]
+        try:
+            self._offer({"player": self.APP, "msg": dict(message, id=n)})
+            if not done.wait(timeout):
+                return None
+            with self._lock:
+                return self._asked[n][1]
+        finally:
+            with self._lock:
+                self._asked.pop(n, None)
+
+    def _answered(self, message: dict) -> None:
+        with self._lock:
+            wait = self._asked.get(message.get("id"))
+            if wait is None:
+                return
+            wait[1] = message
+        wait[0].set()
+
     def _offer(self, item: dict) -> None:
         with self._lock:
             self._queue.append(item)
@@ -847,6 +882,10 @@ class MpvBridge:
         message = args.get("msg")
         if not isinstance(message, dict):
             return error_response(400, "no message")
+        if key == self.APP:
+            # An answer to the app's own question (ask): the app's, not a player's.
+            self._answered(message)
+            return json_response({"ok": True})
         with self._lock:
             targets = list(self.players.values()) if key == "*" else [p for p in [self.players.get(key)] if p]
         if not targets:

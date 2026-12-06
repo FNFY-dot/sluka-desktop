@@ -8,13 +8,13 @@ no Chrome and Playwright.
 
 from __future__ import annotations
 
-from test_dock_page import browser, calls, change, open_page, shot, site  # noqa: F401  (fixtures)
+from test_dock_page import browser, calls, change, open_game, open_page, shot, site  # noqa: F401  (fixtures)
 
 ROOT = "sluka-desktop-dock"
 
 
 def audio_tab(page):
-    page.locator(f"{ROOT} .b.game").click()
+    open_game(page)
     panel = page.locator(f"{ROOT} .panel")
     panel.wait_for(state="visible")
     panel.locator(".tabs [data-mode='audio']").click()
@@ -38,7 +38,7 @@ def look(page, pane, name, at=None):
 def test_before_anything_is_downloaded_what_it_needs_is_said(browser, site):  # noqa: F811
     page, errors = open_page(browser, site, "?audio=en")
     panel, pane = audio_tab(page)
-    assert panel.locator(".pill").inner_text() == "not listening"
+    assert panel.page.locator("sluka-desktop-dock .side .pill").inner_text() == "not listening"
     needs = pane.locator(".needs")
     text = " ".join(needs.inner_text().split())
     for words in ("Windows 10 (version 2004) or later", "With an NVIDIA graphics card", "GTX 1660",
@@ -168,11 +168,11 @@ def test_listening_to_a_game(browser, site):  # noqa: F811
     card.locator(".how:has-text('Listening · Small model on the processor · Japanese')").wait_for()
     card.locator(".read:has-text('今日はいい天気ですね')").wait_for()
     assert "written down in 0.8 s" in card.inner_text()
-    assert panel.locator(".pill").inner_text() == "listening"
+    assert panel.page.locator("sluka-desktop-dock .side .pill").inner_text() == "listening"
     look(page, pane, "audio-listening")
     card.get_by_role("button", name="Stop").click()
     card.get_by_role("button", name="Listen again").wait_for()
-    assert panel.locator(".pill").inner_text() == "not listening"
+    assert panel.page.locator("sluka-desktop-dock .side .pill").inner_text() == "not listening"
     # Chosen by clicking its window.
     pane.get_by_role("button", name="Or click on the game’s window").click()
     assert calls(page, "games/audio-pick")
@@ -214,7 +214,9 @@ def test_line_timing_and_test_my_pc(browser, site):  # noqa: F811
     assert pause.input_value() == "0.9"
     assert pause.evaluate("s => [...s.options].map((o) => o.value)") == ["0.45", "0.7", "0.9", "1.2", "1.5"]
     assert settings.locator(".field:has-text('Longest line') select").input_value() == "10"
-    assert settings.locator(".field:has-text('Each line is heard') select").input_value() == "line"
+    window = settings.locator(".field:has-text('Window each line is heard in') select")
+    assert window.input_value() == "30"
+    assert window.evaluate("s => [...s.options].map((o) => o.textContent)") == ["30 s (most accurate)", "15 s", "5 s (quickest)"]
     assert settings.locator(".field:has-text('Skip a line that comes later than') select").input_value() == "20"
     assert settings.locator("label:has-text('Join the pieces of a sentence') input").is_checked()
     pause.select_option("1.2")
@@ -230,20 +232,35 @@ def test_line_timing_and_test_my_pc(browser, site):  # noqa: F811
     row(pane, "general").locator(".st:has-text('Downloaded · chosen')").wait_for(timeout=15000)
     row(pane, "engine-nvidia").locator(".st:has-text('Downloaded')").wait_for(timeout=15000)
     test.click()
-    pane.locator(".dl:has-text('How quick is this PC?') .small:has-text('A 3-second line takes about 0.8 s in its own window, 4.2 s in the whole 30 seconds (General model)')").wait_for()
+    pane.locator(".dl:has-text('How quick is this PC?') .small:has-text('A 3-second line takes about 4.2 s in the 30-second "
+                 "window, 2.2 s in the 15-second one, 0.8 s in the 5-second one (General model)')").wait_for()
     assert "built this NVIDIA engine for older cards" in pane.locator(".dl:has-text('How quick is this PC?')").inner_text()
-    # Already each line's own length: nothing to change.
-    assert not pane.get_by_role("button", name="Use each line’s own length").is_visible()
+    # The 5-second window keeps up here: chosen at a click.
+    pane.get_by_role("button", name="Use the 5-second window").click()
+    assert calls(page, "games/settings")[-1] == {"settings": {"audio_window": "5"}}
     look(page, pane, "audio-test-1660", ".dl:has-text('How quick is this PC?')")
     # A quick card: the whole 30 seconds offered, and chosen at a click.
     page.evaluate("() => { globalThis.__benchQuick = true; }")
     pane.get_by_role("button", name="Test again").click()
-    pane.get_by_role("button", name="Use the whole 30 seconds").click()
-    assert calls(page, "games/settings")[-1] == {"settings": {"audio_window": "full"}}
+    pane.get_by_role("button", name="Use the 30-second window").click()
+    assert calls(page, "games/settings")[-1] == {"settings": {"audio_window": "30"}}
     # Listening: the card it really runs on.
     games = pane.locator("select[aria-label='The game to listen to']")
     games.select_option("4242")
     pane.get_by_role("button", name="Listen", exact=True).click()
     pane.locator(".how:has-text('General model on the NVIDIA card (GeForce GTX 1660)')").wait_for()
     assert pane.get_by_role("button", name="Test again").is_disabled()
+    assert not errors, errors
+
+
+def test_karaoke_s_settings_are_in_its_own_menu_not_the_tabs(browser, site):  # noqa: F811
+    page, errors = open_page(browser, site, "?audio=ja")
+    open_game(page)
+    panel = page.locator(f"{ROOT} .panel:not(.kara-view)")
+    panel.wait_for(state="visible")
+    for mode in ("game", "screen", "clipboard", "audio"):
+        panel.locator(f".tabs [data-mode='{mode}']").click()
+        panel.locator(f"[data-pane='{mode}']").wait_for(state="visible")
+        assert panel.locator(f"[data-pane='{mode}'] label:has-text('Karaoke')").count() == 0, mode
+        assert panel.locator(f"[data-pane='{mode}'] label:has-text('karaoke')").count() == 0, mode
     assert not errors, errors

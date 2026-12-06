@@ -13,6 +13,7 @@
     sluka selftest            open a window that checks what the web engine here can do
     sluka webview-check       (Windows) try Windows' own web view, step by step
     sluka serve               (development) serve the app to a browser on localhost
+    sluka moderator-key       (Sluka's owner) make a one-time key that makes someone a Sluka social moderator
 """
 
 from __future__ import annotations
@@ -190,6 +191,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="only this reader (lens: Google Lens, which sends the picture to Google)")
     ocr.add_argument("--lang", default="ja", help="the language Windows' OCR is to read (default ja)")
 
+    modkey = sub.add_parser("moderator-key", help="(Sluka's owner) make a one-time key that makes someone a Sluka social moderator "
+                                                 "(the preview: kept in this app's data folder)")
+    modkey.add_argument("--lead", action="store_true", help="a lead moderator: one who may make keys for moderators too")
+
     serve = sub.add_parser("serve", help="(development) serve the app over HTTP on localhost")
     serve.add_argument("--port", type=int, default=0)
     serve.add_argument("--as-extension", action="store_true",
@@ -239,6 +244,18 @@ def _main(argv: list[str]) -> int:
     if command == "doctor":
         from .doctor import run_doctor
         return run_doctor(config)
+
+    if command == "moderator-key":
+        # Sluka's owner's: a key to give one moderator, once.  Kept only as its SHA-256; the key itself is said here
+        # alone.  (Sluka social's server will have its own; in the preview, this app's data folder holds it.)
+        from .socialpreview import add_key, make_key
+
+        key = make_key()
+        path = add_key(config.data_dir, key, lead=args.lead)
+        kind = "lead moderator key (who may make keys for moderators)" if args.lead else "moderator key"
+        print(f"A one-time {kind}:\n\n    {key}\n\nGive it to the new moderator, privately: in Sluka Desktop, Sluka game & social, "
+              f"Customize profile, Moderator key.  It works once.  (Kept as a fingerprint only, in {path}.)")
+        return 0
 
     if command == "webview-check":
         if not WINDOWS:

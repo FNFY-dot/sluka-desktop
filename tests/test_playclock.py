@@ -88,6 +88,24 @@ def test_a_game_played_is_told_a_minute_at_a_time():
     assert near(stretch(clock, g.host.bar, 60, 1064.0), 62)
 
 
+def test_time_played_goes_to_sluka_game_and_social_once_told():
+    """Time told to Sluka's engine is also kept by Sluka game & social (its milestones of games played); time Sluka's
+    engine was not told (no page to tell yet) is not."""
+    g = games()
+    kept = []
+    g.host.social = SimpleNamespace(add_played=kept.append)
+    clock = PlayClock(g, idle=lambda: 3.0, pads=NoPads())
+    assert near(stretch(clock, g.host.bar, 60, 1000.0), 60)
+    assert kept == [m["ms"] for m in g.host.bar.said]
+    g.host.bar.ok = False
+    stretch(clock, g.host.bar, 60, 1064.0)
+    assert len(kept) == 1
+    # Sluka game & social failing never stops the clock.
+    g.host.bar.ok = True
+    g.host.social = SimpleNamespace(add_played=lambda ms: 1 / 0)
+    assert near(stretch(clock, g.host.bar, 60, 1128.0), 62)
+
+
 @pytest.mark.parametrize("change", ["another program", "sluka", "not hooked", "clipboard", "off"])
 def test_not_played_where_the_game_is_not_in_front_or_not_read(change):
     g = games()
