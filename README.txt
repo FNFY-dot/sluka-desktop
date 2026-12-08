@@ -1,4 +1,4 @@
-Sluka Desktop 0.21.0 for Windows
+Sluka Desktop 0.21.1 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -13,6 +13,16 @@ icon, its button in the taskbar -- with Windows' own web view inside them
 (WebView2, the engine of Edge, which comes with Windows apart from the
 Edge browser).  One more page that is never shown holds Sluka's
 background worker.
+
+New in 0.21.1:
+
+- Works with Sluka 0.7.6, as with 0.7.4 and the versions before it:
+  Anki cards from games and mpv keep their audio clip, now in the
+  format Settings → Anki → Audio clip format asks for.
+- Popup styles (Sluka 0.7.6, Settings → Appearance → Popup style) dress
+  the word panel over games, mpv's floating subtitles and Sluka Vision
+  too, by the same names as Sluka's own popup.  Without one, the panel
+  is as it was.
 
 New in 0.21.0:
 
@@ -78,7 +88,7 @@ untried, and "When something is wrong" says what to send back.
   later -- the newest from python.org does; with an older one the other
   readers still read the screen, and the menu and the doctor say so.
 - Your own Sluka extension zip (the Chrome edition; this was made with
-  sluka-extension 0.7.4).  It is not included.
+  sluka-extension 0.7.4 and 0.7.6).  It is not included.
 - If you want them: mpv, and Anki.
 
 
@@ -92,7 +102,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.21.0.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.21.1.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -147,7 +157,7 @@ again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
 Coming from 0.11.0 or later: the new Setup offers "Update
-Sluka Desktop to 0.21.0" on its page after the licence agreement.  From
+Sluka Desktop to 0.21.1" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -1435,6 +1445,13 @@ in forms the other cannot read.
 
 Tested on Linux, with the same code that runs on Windows:
 
+- Sluka 0.7.4 and 0.7.6, each: every part of the extension the app
+  borrows found in both; Anki cards with their audio clip (0.7.6: in the
+  Audio clip format chosen); a popup style on the floating subtitles' and
+  Sluka Vision's panel, kept to the panel, its @font-face kept; without
+  one, both panels the same to the pixel as 0.21.0's, light and dark,
+  with your own meaning, your own dictionaries and the AI check.
+
 - The app's whole Windows shell -- its windows, the never-shown page of the
   worker, the window menu, full screen, downloads, permissions, a page
   that crashed, closing by the page, by window.close() and by the user, the
@@ -2208,7 +2225,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.21.0.exe --headless find
+      .\Sluka-Desktop-Setup-0.21.1.exe --headless find
 - Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -2423,7 +2440,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.21.0.exe --headless find
+      .\Sluka-Desktop-Setup-0.21.1.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2521,8 +2538,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.21.0.exe --headless license
+    .\Sluka-Desktop-Setup-0.21.1.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.21.0.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.21.1.exe --headless install --accept-license

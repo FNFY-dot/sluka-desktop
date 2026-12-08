@@ -508,6 +508,14 @@ async function facesFor(how) {
   return facesAsked.get(key);
 }
 
+/** Your own style sheet for Sluka's popup (Settings → Appearance → Popup style: settings.popupCss, which Sluka keeps
+ *  cleaned and under 200 KB); '' for Sluka's own look, or a Sluka without it. */
+const POPUP_CSS_MAX = 200 * 1024;
+function popupCss() {
+  const css = settings?.popupCss;
+  return typeof css === 'string' && css.length <= POPUP_CSS_MAX ? css : '';
+}
+
 async function ready(player, { quiet = false } = {}) {
   const id = pickLanguage(player);
   player.lang = id;
@@ -525,6 +533,9 @@ async function ready(player, { quiet = false } = {}) {
     // The words are worth more than their dress: without the look the script draws with Sluka's defaults.
     report(err);
   }
+  // Settings → Appearance → Popup style (Sluka 0.7.6 on), for the panels drawn as pages (the floating subtitles, Sluka
+  // Vision); never for mpv, whose panel the script draws.
+  if (GAME_PLAYERS.has(kindOf(player))) how.popup_css = popupCss();
   await send(player, { t: 'ready', v: PROTOCOL, lang: id, lang_name: name, quiet, look: how });
   // Its words loaded now, not on the first line of the film.
   language(id).catch(report);
@@ -924,6 +935,8 @@ for (const [path, names] of Object.entries({
   '/lib/cloud-voice.js': ['cloudProvider', 'ownVoiceFor', 'ownWordVoiceFor', 'voiceNow', 'volumeOf'],
   '/content/anki-sentence.js': ['cardSentence'],
   '/offscreen/m4a.js': ['encodeClip'],
+  // (Sluka 0.7.6 on: the clip in the format Settings → Anki → Audio clip format asks for, in place of m4a.js's)
+  '/offscreen/clip-file.js': ['encodeClip'],
   '/offscreen/file-clip.js': ['openFileClip'],
   '/offscreen/video-clip.js': ['cutVideo'],
   '/lib/clip-range.js': ['clipAround'],
@@ -1152,7 +1165,7 @@ async function gameMedia(player, lang, word, where, media) {
   if (!got?.ok) return;
   const msg = { type: A.MSG.ANKI_MEDIA, lang, word };
   if (got.audio?.wav && A.encodeClip) {
-    const file = await A.encodeClip(wavSamples(fromB64(got.audio.wav)), Number(got.audio.rate) || 24000).catch((err) => (report(err), null));
+    const file = await A.encodeClip(wavSamples(fromB64(got.audio.wav)), Number(got.audio.rate) || 24000, media?.format).catch((err) => (report(err), null));
     if (file?.bytes?.length) msg.audio = { b64: toB64(file.bytes), ext: file.ext };
   }
   if (got.picture?.bmp) {
@@ -1204,7 +1217,7 @@ async function mpvMedia(player, lang, word, m, media) {
       .catch((err) => (api('log', { level: 'info', text: `anki: the file in mpv cannot be read for a clip (${err?.message || err})` }).catch(() => {}), null));
     if (file?.hasSound) pcm = await file.pcm(r.from, r.to, CLIP_RATE).catch((err) => (report(err), null));
     if (audio && pcm?.length && A.encodeClip) {
-      const made = await A.encodeClip(pcm, CLIP_RATE).catch((err) => (report(err), null));
+      const made = await A.encodeClip(pcm, CLIP_RATE, media?.format).catch((err) => (report(err), null));
       if (made?.bytes?.length) msg.audio = { b64: toB64(made.bytes), ext: made.ext };
     }
   }

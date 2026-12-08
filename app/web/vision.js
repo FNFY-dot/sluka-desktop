@@ -48,6 +48,8 @@ const still = $('still');
 const frozenPill = $('frozen');
 const card = $('card');
 const panel = $('panel');
+/** What holds the card and the panel (.theme, as on a page Sluka's popup's own holder): a popup style is kept to it. */
+const popupRoot = $('popup');
 const toast = $('toast');
 const root = document.documentElement;
 
@@ -159,8 +161,47 @@ function hello() {
 
 // ------------------------------------------------------------ the look
 
+/**
+ * Settings → Appearance → Popup style (Sluka 0.7.6 on): your own style sheet over the panel, put last of all, as
+ * Sluka's popup puts it -- and kept to the card and the panel (@scope), as Sluka's shadow root keeps it to its popup,
+ * so nothing else here changes with it.  '' for Sluka's own look, and from a Sluka without it.
+ */
+let popupSheet = null;
+function setPopupCss(css) {
+  const text = typeof css === 'string' && css.trim() ? css : '';
+  if (!text && !popupSheet) return;
+  if (!popupSheet) {
+    popupSheet = document.createElement('style');
+    popupSheet.id = 'popup-style';
+  }
+  const scoped = text && globalThis.CSSScopeRule ? scopedCss(text) : text;
+  if (popupSheet.textContent !== scoped) popupSheet.textContent = scoped;
+  if (document.head.lastElementChild !== popupSheet) document.head.append(popupSheet);
+}
+
+/** The sheet with its style rules kept to the card and the panel (@scope: the page, but for what is not in #popup); @import, @font-face, @keyframes and the like, which may not
+ *  go inside it, before it, as they were. */
+function scopedCss(text) {
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    const imports = text.match(/@import\s[^;]+;/g) || [];
+    const outside = [];
+    const inside = [];
+    for (const rule of sheet.cssRules) {
+      const scopable = rule instanceof CSSStyleRule || rule instanceof CSSMediaRule || rule instanceof CSSSupportsRule
+        || (globalThis.CSSContainerRule && rule instanceof CSSContainerRule) || (globalThis.CSSLayerBlockRule && rule instanceof CSSLayerBlockRule);
+      (scopable ? inside : outside).push(rule.cssText);
+    }
+    return `${imports.join('\n')}\n${outside.join('\n')}\n@scope (body) to (:scope > :not(#popup)) {\n${inside.join('\n')}\n}`;
+  } catch {
+    return text;
+  }
+}
+
 function adoptLook(l) {
   if (!l || typeof l !== 'object') return;
+  setPopupCss(l.popup_css);
   for (const k of ['hover_delay']) if (Number.isFinite(l[k])) look[k] = l[k];
   for (const k of ['font_lang', 'theme']) if (typeof l[k] === 'string') look[k] = l[k];
   if (l.fonts && typeof l.fonts === 'object') {
@@ -219,6 +260,7 @@ function applyLook() {
   const theme = look.theme === 'light' ? 'light' : 'dark';
   card.dataset.theme = theme;
   panel.dataset.theme = theme;
+  if (popupRoot) popupRoot.dataset.theme = theme;
   dressWords();
 }
 
@@ -648,8 +690,8 @@ function grade(status) {
 
 // ------------------------------------------------------------ the card and the panel (as bar.js draws them)
 
-function headEl(head) {
-  const node = el('span', 'head');
+function headEl(head, cls = 'hw') {
+  const node = el('span', cls);
   for (const seg of Array.isArray(head) ? head : []) {
     const t = String(seg?.t ?? '');
     if (typeof seg?.r === 'string' && seg.r) {
@@ -714,7 +756,7 @@ function chipEl(e) {
     if (paint) dot.style.setProperty('--dot', paint);
   }
   const label = e.label || look.text.labels?.[st] || '';
-  const chip = el('span', 'chip');
+  const chip = el('span', 'chip status');
   chip.append(dot, String(label));
   return chip;
 }
@@ -741,9 +783,17 @@ function buildGlance(e) {
 
 const CLOSE_SVG = '<svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1.2 1.2l8.6 8.6M9.8 1.2l-8.6 8.6" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/></svg>';
 
-function senseEl(marker, text, cls) {
-  const node = el('div', cls ? `sense ${cls}` : 'sense');
-  node.append(el('span', 'n', marker), el('span', 't', text));
+/** One meaning: a dictionary's, numbered by its list (.defs li, as Sluka's popup has it). */
+function senseEl(text) {
+  const node = el('li', 'sense');
+  node.append(el('span', 't', text));
+  return node;
+}
+
+/** Your own meaning (.own, its text .own-text), above the dictionary's, as Sluka's popup has it. */
+function mineEl(text) {
+  const node = el('div', 'own mine');
+  node.append(el('span', 'n', '✎'), el('span', 't own-text', text));
   return node;
 }
 
@@ -759,11 +809,15 @@ function levelsEl(e) {
     button.type = 'button';
     button.dataset.act = 'grade';
     button.dataset.st = String(st);
+    // Sluka's popup's names for them: data-set 1 to 4, .known, .ignore; data-active the word's own.
+    if (st >= 1 && st <= 4) button.dataset.set = String(st);
+    else button.classList.add(st === KNOWN ? 'known' : 'ignore');
     button.title = (look.text.labels?.[st] || label) + cap(look.keys?.[st]);
     if (Number(e.st) === st) {
       button.classList.add('lit');
       // The word's own level, pressed again, puts it back to New, as 0 does (content/ui.js lvlBtn): its title says so.
       button.dataset.lit = '';
+      button.dataset.active = '';
       button.setAttribute('aria-pressed', 'true');
       button.title = (look.text.back || 'Back to new') + cap(look.keys?.[NEW]);
       if (st >= 1 && st <= 3 && levels[st - 1]) {
@@ -778,11 +832,11 @@ function levelsEl(e) {
       }
       button.append(label);
     } else if (st <= 4) {
-      const swatch = el('span', 'sw');
-      swatch.style.setProperty('--sw', (st < 4 || pal.fade) && levels[st - 1] ? `#${levels[st - 1]}` : '#ffffff');
+      // (the patch drawn before the number, ::before, as Sluka's popup draws it)
+      button.style.setProperty('--sw', (st < 4 || pal.fade) && levels[st - 1] ? `#${levels[st - 1]}` : '#ffffff');
       const under = st >= 3 ? lines[st - 3] : '';
-      if (under) swatch.style.setProperty('--sw-line', `#${under}`);
-      button.append(swatch, label);
+      if (under) button.style.setProperty('--sw-line', `#${under}`);
+      button.append(label);
     } else {
       button.append(label);
     }
@@ -793,8 +847,9 @@ function levelsEl(e) {
 
 function buildPanel(e) {
   panel.replaceChildren();
-  const ph = el('div', 'ph');
-  ph.append(headEl(e.head));
+  const ph = el('div', 'ph head');
+  // (Sluka's popup's own names, for a popup style to find them by: .head the top, .word the word in it)
+  ph.append(headEl(e.head, 'word'));
   const say = sayEl(e);
   if (say) {
     ph.prepend(say);
@@ -833,11 +888,15 @@ function buildPanel(e) {
   // Your own dictionaries, where Settings puts them: instead of Sluka's meanings, above them or under them.
   const own = ownEl(e);
   const place = own ? e.own.place : '';
-  if (typeof e.mine === 'string' && e.mine) body.append(senseEl('✎', e.mine, 'mine'));
+  if (typeof e.mine === 'string' && e.mine) body.append(mineEl(e.mine));
   if (own && place !== 'below') body.append(own);
   if (place !== 'replace') {
     const senses = (Array.isArray(e.senses) ? e.senses : []).map((s) => String(s ?? '')).filter(Boolean);
-    senses.forEach((s, i) => body.append(senseEl(`${i + 1}.`, s)));
+    // The meanings in their box (.defs), a list (ol li), with the other entries under them, as Sluka's popup has them.
+    const defs = el('div', 'defs');
+    const list = el('ol');
+    senses.forEach((s) => list.append(senseEl(s)));
+    if (senses.length) defs.append(list);
     if (!senses.length && !own && !(typeof e.mine === 'string' && e.mine)) {
       const none = e.none || e.lead;
       if (none) body.append(el('div', 'none', none));
@@ -845,10 +904,11 @@ function buildPanel(e) {
     (Array.isArray(e.also) ? e.also : []).forEach((a, i) => {
       const row = el('div', 'also');
       row.append(el('span', i === 0 ? 'label' : 'label blank', look.text.also || 'Also'), el('span', 'ah', a?.head ?? ''), String(a?.gloss ?? ''));
-      body.append(row);
+      defs.append(row);
     });
     const left = Number(e.senses_more) || 0;
-    if (left > 0 && senses.length) body.append(el('div', 'left', `+${left}`));
+    if (left > 0 && senses.length) defs.append(el('div', 'left', `+${left}`));
+    if (defs.childElementCount) body.append(defs);
   }
   if (own && place === 'below') body.append(own);
   // The AI check's answer under the meanings; or, where nothing answered, its button.

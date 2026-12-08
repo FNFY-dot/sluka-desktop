@@ -35,7 +35,8 @@ if not (EXTENSION / "data" / "es").is_dir():
 PAGE = """<!doctype html><meta charset="utf-8"><title>engine</title>
 <script>
 // Sluka's settings: learning Spanish.
-const store = { settings: { activeLang: 'es', activeLanguages: ['es'] } };
+// (and a popup style of their own: Settings → Appearance → Popup style, Sluka 0.7.6 on)
+const store = { settings: { activeLang: 'es', activeLanguages: ['es'], popupCss: '.panel { outline: 1px solid red; }' } };
 const heard = [];
 const pick = (keys) => {
   if (keys == null) return structuredClone(store);
@@ -216,6 +217,12 @@ def test_the_engine_answers_as_before_and_counts_what_is_read_and_heard(browser,
     wait_for(page, "() => E.replies.some((r) => r.player === 'bar' && r.msg.t === 'tokens')", 60000)
     tokens = page.evaluate("() => E.replies.find((r) => r.player === 'bar' && r.msg.t === 'tokens').msg")
     assert tokens["id"] == 1 and len(tokens["toks"]) >= 4, tokens
+    # The popup style goes with the floating subtitles' look (a Sluka that has popup styles keeps the setting).
+    bar_look = page.evaluate("() => E.replies.find((r) => r.player === 'bar' && r.msg.t === 'ready').msg.look")
+    if (EXTENSION / "lib" / "popup-styles.js").is_file():
+        assert bar_look["popup_css"] == ".panel { outline: 1px solid red; }"
+    else:
+        assert bar_look.get("popup_css", "") in ("", ".panel { outline: 1px solid red; }")
 
     # A game played with them (the app's play clock), and the bar's page going: half of it heard, and what was read.
     page.wait_for_timeout(1500)
@@ -230,6 +237,8 @@ def test_the_engine_answers_as_before_and_counts_what_is_read_and_heard(browser,
     # An mpv player: hello, a line with its times, its looks for half a minute, and it closes.
     page.evaluate("() => E.say('7001', { t: 'hello', v: 2, pid: 7001, sub_lang: 'spa' })")
     wait_for(page, "() => E.replies.some((r) => r.player === '7001' && r.msg.t === 'ready')", 60000)
+    # Never to mpv, whose panel its script draws.
+    assert "popup_css" not in page.evaluate("() => E.replies.find((r) => r.player === '7001' && r.msg.t === 'ready').msg.look")
     page.evaluate("""() => {
         E.say('7001', { t: 'clock', at: 100, pos: 9, play: true, sound: true, title: 'La película.mkv', alang: '' });
         E.say('7001', { t: 'line', id: 1, text: 'Hola amigo, ¿cómo estás hoy?', start: 10, end: 12 });

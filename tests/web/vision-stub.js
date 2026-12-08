@@ -112,7 +112,8 @@
     if (name === 'vision/say') {
       const m = body.msg;
       setTimeout(() => {
-        if (m.t === 'hello') engine({ t: 'ready', v: 2, lang: 'ja', lang_name: 'Japanese', quiet: true, look });
+        // (a popup style, Settings → Appearance → Popup style, where a test sets one before the page starts)
+        if (m.t === 'hello') engine({ t: 'ready', v: 2, lang: 'ja', lang_name: 'Japanese', quiet: true, look: globalThis.__popupCss ? { ...look, popup_css: globalThis.__popupCss } : look });
         else if (m.t === 'line') engine({ t: 'tokens', id: m.id, toks: tokens(m.text) });
         else if (m.t === 'lookup') {
           // With ?tools, a pinned panel has the head's keys: Translate, Look up and Anki (mpv-engine.js headTools).

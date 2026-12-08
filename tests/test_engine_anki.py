@@ -268,9 +268,10 @@ def test_a_game_word_picked_goes_to_anki_with_its_sound_and_picture(page):
     assert calls[0] == ["cards/lines", {"player": "bar", "text": LINE, "picture": True}]
     assert calls[1] == ["cards/media", {"ticket": "c1", "audio": True, "picture": True, "context": False}]
     media = next(m for m in asked if m["type"] == "ankiMedia")
-    assert media["word"] == "運命" and media["audio"]["ext"] in ("m4a", "wav") and media["picture"]["ext"] == "jpg"
+    # (.m4a; where this browser's AAC encoder fails, the extension's own next: an .mp3 from Sluka 0.7.6 on, else a .wav)
+    assert media["word"] == "運命" and media["audio"]["ext"] in ("m4a", "mp3", "wav") and media["picture"]["ext"] == "jpg"
     audio = base64.b64decode(media["audio"]["b64"])
-    assert audio[4:8] == b"ftyp" if media["audio"]["ext"] == "m4a" else audio[:4] == b"RIFF"
+    assert {"m4a": audio[4:8] == b"ftyp", "wav": audio[:4] == b"RIFF", "mp3": audio[:3] == b"ID3" or audio[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xe3")}[media["audio"]["ext"]]
     jpeg = base64.b64decode(media["picture"]["b64"])
     assert jpeg[:3] == b"\xff\xd8\xff"
     # The player told: being added, and the open panel's key waiting for Anki.
@@ -324,7 +325,7 @@ def test_a_word_picked_in_mpv_gets_its_lines_clip_and_the_frame(page):
     media = next(m for m in asked if m["type"] == "ankiMedia")
     assert media["picture"]["ext"] == "jpg" and base64.b64decode(media["picture"]["b64"])[:3] == b"\xff\xd8\xff"
     audio = base64.b64decode(media["audio"]["b64"])
-    assert media["audio"]["ext"] in ("m4a", "wav")
+    assert media["audio"]["ext"] in ("m4a", "mp3", "wav")
     if media["audio"]["ext"] == "wav":
         # From a quarter second before the line to a little after it, as SlukaCC cuts a subtitle's.
         seconds = (len(audio) - 44) / 2 / 24000
@@ -418,3 +419,26 @@ def test_a_game_s_line_translated_for_the_app(page):
     assert [m for _k, m in page.evaluate("() => globalThis.__said")][-1] == {"t": "xlated", "id": 4, "ok": False, "text": "",
                                                                          "error": "Google is pausing."}
     page.evaluate("() => { globalThis.__xlate = null; }")
+
+
+def test_the_clip_in_the_format_settings_ask_for(page):
+    """Sluka 0.7.6 on: Settings → Anki → Audio clip format (anki.media.format) -- the clip made as the extension makes
+    it (offscreen/clip-file.js); a Sluka before it makes an .m4a (offscreen/m4a.js) and has no such setting."""
+    put_player(page)
+    settings = json.loads(json.dumps(SETTINGS))
+    settings["anki"]["media"] = {"audio": True, "picture": False, "context": False, "video": False, "format": "wav"}
+    page.evaluate("(s) => globalThis.__engine.setSettings(s)", settings)
+    page.evaluate("""([wav]) => {
+      globalThis.__lines = { ok: true, found: true, ticket: 'c4', sound: true, picture: false, title: '桜の詩' };
+      globalThis.__media = { ok: true, audio: { wav, rate: 24000 } };
+      globalThis.__asked.length = 0; globalThis.__calls.length = 0;
+    }""", [tone_wav()])
+    page.evaluate("() => globalThis.__engine.anki(globalThis.__engine.players.get('bar'), { t: 'anki', id: 4, tok: 2, key: '運命', text: '運命' })")
+    page.wait_for_function("() => globalThis.__asked.some((m) => m.type === 'ankiMedia')", timeout=15000)
+    media = next(m for m in page.evaluate("() => globalThis.__asked") if m["type"] == "ankiMedia")
+    audio = base64.b64decode(media["audio"]["b64"])
+    if (EXTENSION / "offscreen" / "clip-file.js").is_file():
+        assert media["audio"]["ext"] == "wav" and audio[:4] == b"RIFF"
+    else:
+        assert media["audio"]["ext"] in ("m4a", "wav")
+    page.evaluate("(s) => globalThis.__engine.setSettings(s)", SETTINGS)

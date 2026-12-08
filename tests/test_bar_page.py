@@ -361,9 +361,9 @@ def test_the_panels_speaker(browser, site):
     page.locator(".cc .w", has_text="春").click()
     page.wait_for_selector("#panel:not([hidden]) .ph > .say")
     box = page.locator("#panel .ph > .say").bounding_box()
-    head = page.locator("#panel .ph .head").bounding_box()
+    head = page.locator("#panel .ph .word").bounding_box()
     # Left of the word, level with the word itself (centred on its em box, not lifted by its furigana).
-    base = page.evaluate("""() => { const r = document.createRange(); const h = document.querySelector('#panel .ph .head');
+    base = page.evaluate("""() => { const r = document.createRange(); const h = document.querySelector('#panel .ph .word');
       const t = [...h.childNodes].map((n) => n.nodeType === 1 && n.tagName === 'RUBY' ? n.firstChild : n).find((n) => n && n.nodeType === 3);
       r.selectNodeContents(t); const b = r.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; }""")
     assert box["x"] < head["x"] and abs((box["y"] + box["height"] / 2) - (base["top"] + base["bottom"]) / 2) < 5
@@ -387,13 +387,13 @@ def test_your_own_dictionaries_in_the_panel(browser, site, place):
     page.locator(".cc .w", has_text="春").click()
     page.wait_for_selector("#panel:not([hidden]) .own-dicts .rg-dict")
     order = page.eval_on_selector_all("#panel .body > *", "els => els.map(e => e.className.split(' ')[0])")
-    senses = [c for c in order if c == "sense"]
+    senses = page.locator("#panel .defs li.sense").count()
     if place == "replace":
         assert order == ["own-dicts"]
     elif place == "above":
-        assert order[0] == "own-dicts" and len(senses) == 5
+        assert order == ["own-dicts", "defs"] and senses == 5
     else:
-        assert order[-1] == "own-dicts" and len(senses) == 5
+        assert order == ["defs", "own-dicts"] and senses == 5
     assert page.locator("#panel .rg-tag").inner_text() == "Jitendex"
     assert page.locator("#panel .od-reading").inner_text() == "はる"
     assert page.eval_on_selector_all("#panel .od-defs li", "ls => ls.length") == 2
@@ -699,4 +699,78 @@ def test_a_line_heard_is_told_to_the_engine_as_heard(browser, site):
     page.wait_for_function("() => globalThis.__calls.filter(([n, b]) => n === 'bar/say' && b.msg.t === 'line').length === 2")
     lines = [b["msg"] for b in calls(page, "bar/say") if b["msg"]["t"] == "line"]
     assert "heard" not in lines[0] and lines[1]["heard"] is True
+    assert not errors, errors
+
+
+POPUP_STYLE = """
+@font-face { font-family: "Shown Font"; src: local("Arial"); }
+@keyframes glow { from { opacity: 1; } to { opacity: 1; } }
+.theme[data-theme] { --sl-reading: rgb(1, 2, 3); }
+.panel { outline: 3px solid rgb(4, 5, 6) !important; }
+.head { border-bottom: 1px solid rgb(7, 8, 9) !important; }
+.word { font-family: "Shown Font" !important; }
+.defs { border: 1px solid rgb(10, 11, 12) !important; }
+.defs li { color: rgb(13, 14, 15) !important; }
+.levels button[data-set="2"][data-active] { background: rgb(16, 17, 18) !important; }
+.levels .known { color: rgb(19, 20, 21) !important; }
+.levels .ignore { color: rgb(22, 23, 24) !important; }
+button { color: rgb(25, 26, 27) !important; }
+"""
+
+
+def test_a_popup_style_dresses_the_panel_and_nothing_else(browser, site):
+    """Settings → Appearance → Popup style (Sluka 0.7.6 on), as the engine tells it with the look: the panel wears it,
+    by the names Sluka's own popup has (content/popup-template.css) -- .theme's variables, .panel, .head, .word, .defs
+    li, .levels button[data-set] and [data-active], .known, .ignore -- and nothing else on the page does, as nothing
+    outside Sluka's popup does on a page.  Without one, no sheet at all."""
+    import json
+    context = browser.new_context(viewport={"width": 1536, "height": 864}, device_scale_factor=1.25)
+    context.add_init_script("globalThis.__popupCss = " + json.dumps(POPUP_STYLE))
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{site}/test.html")
+    page.wait_for_function("() => !document.getElementById('bar').hidden && globalThis.__shapes.length > 0")
+    say_line(page)
+    page.locator(".cc .w", has_text="運命").click()
+    page.wait_for_selector("#panel:not([hidden])")
+    style = lambda sel, prop: page.eval_on_selector(sel, f"(n) => getComputedStyle(n).getPropertyValue({prop!r}).trim()")
+    assert style("#panel", "outline-color") == "rgb(4, 5, 6)"
+    assert style("#panel .ph.head", "border-bottom-color") == "rgb(7, 8, 9)"
+    assert style("#panel .ph .word", "font-family") == '"Shown Font"'
+    assert style("#panel .reading", "color") == "rgb(1, 2, 3)"                 # (a variable of Sluka's)
+    assert style("#panel .body > .defs", "border-top-color") == "rgb(10, 11, 12)"
+    assert page.locator("#panel .defs ol > li.sense").count() == 2
+    assert style("#panel .defs li", "color") == "rgb(13, 14, 15)"
+    assert style("#panel .levels button[data-set='2'][data-active]", "background-color") == "rgb(16, 17, 18)"
+    assert page.locator("#panel .levels button[data-set]").count() == 4
+    assert style("#panel .levels .known", "color") == "rgb(19, 20, 21)"
+    assert style("#panel .levels .ignore", "color") == "rgb(22, 23, 24)"
+    # Kept to the popup: the subtitles' own buttons and words are not touched by it.
+    assert style("#badge", "color") != "rgb(25, 26, 27)"
+    assert style("#panel .close", "color") == "rgb(25, 26, 27)"
+    assert style(".cc .w", "outline-color") != "rgb(4, 5, 6)"
+    # Its @font-face and @keyframes, which may not be kept to a part of the page, are there all the same.
+    sheet = page.evaluate("() => document.getElementById('popup-style').textContent")
+    assert "@font-face" in sheet and "@keyframes glow" in sheet
+    assert page.evaluate("() => document.head.lastElementChild.id") == "popup-style"
+    assert not errors, errors
+    # Without a popup style: no sheet, and the panel as it always was.
+    plain, errors = open_bar(browser, site)
+    say_line(plain)
+    plain.locator(".cc .w", has_text="運命").click()
+    plain.wait_for_selector("#panel:not([hidden])")
+    assert plain.evaluate("() => document.getElementById('popup-style')") is None
+    assert plain.eval_on_selector("#panel", "(n) => getComputedStyle(n).outlineStyle") == "none"
+    assert not errors, errors
+
+
+def test_your_own_meaning_by_sluka_s_names(browser, site):
+    """Your own meaning, above the dictionary's, as Sluka's popup names it (.own, its text .own-text), for a popup style."""
+    page, errors = open_bar(browser, site, "?mine")
+    say_line(page)
+    page.locator(".cc .w", has_text="運命").click()
+    page.wait_for_selector("#panel:not([hidden])")
+    assert page.eval_on_selector_all("#panel .body > *", "els => els.map(e => e.className)") == ["own mine", "defs"]
+    assert page.locator("#panel .own .own-text").inner_text() == "my own meaning"
     assert not errors, errors

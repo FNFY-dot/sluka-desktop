@@ -257,15 +257,15 @@ html, body {
   box-shadow: 0 0 0 1px rgb(var(--ring) / var(--ring-a)), 0 12px 34px rgb(var(--shade) / var(--shade-a)), 0 1px 2.2px rgb(var(--shade) / var(--shade-near-a));
 }
 
-/* The headword, kana over its kanji. */
-.head {
+/* The headword, kana over its kanji (the card's .hw; the panel's .word, Sluka's popup's name for it). */
+.card .hw, .panel .word {
   font-family: var(--word-font, Georgia, 'Times New Roman', serif);
   font-weight: 400;
   letter-spacing: -.005em;
   color: rgb(var(--ink));
   white-space: nowrap;
 }
-.head rt {
+.card .hw rt, .panel .word rt {
   font-family: var(--ui-font, system-ui, sans-serif);
   font-size: .42em;
   line-height: 1.1;
@@ -318,7 +318,7 @@ html, body {
 /* -- the card */
 
 .card .top { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
-.card .head { font-size: 21px; line-height: 26.25px; }
+.card .hw { font-size: 21px; line-height: 26.25px; }
 .card .reading { font-size: 13px; line-height: 18.2px; }
 .card .lead, .card .more, .card .none {
   display: -webkit-box;
@@ -336,7 +336,7 @@ html, body {
 /* -- the panel */
 
 .panel .ph { position: relative; padding: 0 44px 0 16px; }
-.panel .head { font-size: 30px; line-height: 30px; }
+.panel .word { font-size: 30px; line-height: 30px; }
 /* The speaker, in the head's top left corner, the word beside it (content/ui.js .head > .say): the reading's colour,
    filled in while the word is said. */
 .panel .ph > .say {
@@ -437,18 +437,28 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.panel .sense { position: relative; padding: 4px 16px 4px 36px; font-size: 15px; line-height: 22.5px; color: rgb(var(--body)); }
-.panel .sense.mine { color: rgb(var(--ink)); }
-.panel .sense + .sense::before { content: ''; position: absolute; left: 36px; right: 16px; top: 0; height: 1px; background: rgb(var(--chip) / var(--hair-a)); }
-.panel .sense + .sense { padding-top: 5px; }
-.panel .sense .n { position: absolute; right: calc(100% - 31px); font-size: 12px; color: rgb(var(--ink3)); }
+.panel .mine { position: relative; padding: 4px 16px 4px 36px; font-size: 15px; line-height: 22.5px; color: rgb(var(--ink)); }
+.panel .mine .n { position: absolute; right: calc(100% - 31px); font-size: 12px; color: rgb(var(--ink3)); }
+/*
+ * The meanings in their box, a numbered list (Sluka's popup's .defs, .defs li): no box of their own here, the numbers
+ * hung left of the text where Sluka Desktop has always drawn them.  max-width keeps the box inside the panel where a
+ * popup style makes it 100% wide.
+ */
+.panel .defs { margin: 0 12px; max-width: calc(100% - 24px); box-sizing: border-box; }
+.panel .defs ol { margin: 0; padding: 0 0 0 24px; list-style: none; counter-reset: sense; }
+.panel .sense { position: relative; padding: 4px 4px 4px 0; font-size: 15px; line-height: 22.5px; color: rgb(var(--body)); counter-increment: sense; }
+.panel .sense::before { content: counter(sense) "."; position: absolute; right: calc(100% + 5px); white-space: nowrap; font-size: 12px; color: rgb(var(--ink3)); }
+.panel .sense + .sense::after, .panel .mine + .defs .sense:first-child::after {
+  content: ''; position: absolute; left: 0; right: 4px; top: 0; height: 1px; background: rgb(var(--chip) / var(--hair-a));
+}
+.panel .sense + .sense, .panel .mine + .defs .sense:first-child { padding-top: 5px; }
 .panel .sense .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .panel .none { padding: 4px 16px 2px; font-size: 14px; line-height: 21px; color: rgb(var(--ink2)); }
-.panel .also { padding: 6px 16px 0; height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgb(var(--ink2)); font-size: 12.5px; }
+.panel .also { padding: 6px 4px 0; height: 18px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgb(var(--ink2)); font-size: 12.5px; }
 .panel .also .label { font-size: 12px; font-weight: 600; color: rgb(var(--ink3)); margin-right: 8px; }
 .panel .also .label.blank { visibility: hidden; }
 .panel .also .ah { font-size: 13px; color: rgb(var(--reading)); margin-right: 8px; }
-.panel .left { padding: 2px 36px; font-size: 12px; line-height: 16px; font-weight: 600; color: rgb(var(--ink3)); }
+.panel .left { padding: 2px 24px; font-size: 12px; line-height: 16px; font-weight: 600; color: rgb(var(--ink3)); }
 
 /*
  * Your own dictionaries, each under its name (content/ui.js .reading-group.rg-dict): drawn as that dictionary lays
@@ -536,6 +546,7 @@ html, body {
   display: flex;
   gap: 2px;
   margin: 6px 12px 0;
+  max-width: calc(100% - 24px);
   padding: 2px;
   height: 34px;
   box-sizing: border-box;
@@ -569,7 +580,8 @@ html, body {
   color: var(--fill-ink, rgb(var(--on-ink)));
   box-shadow: 0 1px 2.6px rgb(0 0 0 / var(--lit-shade-a)), inset 0 0 0 1px rgb(0 0 0 / var(--lit-edge-a));
 }
-.levels .sw {
+.levels button[data-set]:not(.lit)::before {
+  content: '';
   flex: none;
   width: 14px;
   height: 10px;
@@ -601,3 +613,22 @@ html, body {
 /* A game controller's mark on the panel's button it would press (bar.js padMarkMove), and its taller panel. */
 .panel button.pad-mark { outline: 2px solid rgb(var(--accent)); outline-offset: 1px; border-radius: 9px; }
 .panel.tall { height: var(--panel-max, 560px); }
+
+/* ------------------------------------------------------------ Sluka's popup style (Settings → Appearance → Popup style)
+
+   The card and the panel are held in #popup, a .theme as Sluka's popup's holder is, which takes no room of its own.
+   A popup style sets Sluka's own variables on .theme[data-theme] (content/popup-template.css): where it does, the
+   panel takes them; where it does not (Sluka's own look, a Sluka without popup styles), it is as it always was. */
+.popup-root { display: contents; }
+.panel { box-shadow: 0 0 0 1px var(--sl-ring, rgb(var(--ring) / var(--ring-a))), 0 12px 34px rgb(var(--shade) / var(--shade-a)), 0 1px 2.2px rgb(var(--shade) / var(--shade-near-a)); }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .panel { background: color-mix(in srgb, var(--sl-raised, rgb(var(--bg))) 95%, transparent); }
+}
+.panel .word { color: var(--sl-ink, rgb(var(--ink))); font-family: var(--llr-word-font, var(--word-font, Georgia, 'Times New Roman', serif)); }
+.panel .sense { color: var(--sl-ink-body, rgb(var(--body))); }
+.panel .mine, .panel .own-text { color: var(--sl-ink, rgb(var(--ink))); }
+.panel .reading, .panel .word rt, .panel .also .ah { color: var(--sl-reading, rgb(var(--reading))); }
+.panel .none, .panel .also { color: var(--sl-ink-2, rgb(var(--ink2))); }
+.panel .rank, .panel .looks, .panel .sense::before, .panel .mine .n, .panel .left, .panel .also .label { color: var(--sl-ink-3, rgb(var(--ink3))); }
+.panel .defs { background: var(--sl-fill-quiet, transparent); border-radius: 8px; }
+.panel .sense + .sense::after, .panel .mine + .defs .sense:first-child::after { background: var(--sl-divider, rgb(var(--chip) / var(--hair-a))); }

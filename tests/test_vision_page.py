@@ -442,7 +442,7 @@ def test_the_lit_level_the_keys_and_the_eyes(browser, site):
     eyes = panel.locator(".sub .looks")
     assert eyes.inner_text() == "👀 4" and eyes.get_attribute("title") == "Looked up 4 times"
     page.locator(".vw[data-i='6']").click()  # (one looked up less often: none)
-    page.wait_for_function("() => document.querySelector('#panel .ph .head').textContent === '公衆電話'")
+    page.wait_for_function("() => document.querySelector('#panel .ph .word').textContent === '公衆電話'")
     assert panel.locator(".looks").count() == 0
     assert not errors, errors
 
@@ -485,7 +485,7 @@ def test_your_own_dictionaries_and_the_ai_check(browser, site):
     page.locator(".vw[data-i='2']").first.click()
     page.wait_for_selector("#panel:not([hidden]) .own-dicts .rg-dict")
     order = page.eval_on_selector_all("#panel .body > *", "els => els.map(e => e.className.split(' ')[0])")
-    assert order[0] == "own-dicts" and order.count("sense") == 2
+    assert order == ["own-dicts", "defs"] and page.locator("#panel .defs li.sense").count() == 2
     page.locator("#panel .rg-dict a[data-link]").click()
     page.wait_for_function("() => (globalThis.__opened || []).length === 1")
     assert len(page.context.pages) == 1
@@ -499,4 +499,25 @@ def test_your_own_dictionaries_and_the_ai_check(browser, site):
     assert page.locator("#panel .ai-key").count() == 0
     assert page.locator("#panel .vd-own b").inner_text() == "Your question"
     assert page.eval_on_selector_all("#panel .body > *", "els => els.map(e => e.className)")[-1] == "ask secondary"
+    assert not errors, errors
+
+
+def test_a_popup_style_dresses_sluka_vision_s_panel_too(browser, site):
+    """Settings → Appearance → Popup style (Sluka 0.7.6 on): Sluka Vision's panel wears it as the floating subtitles'
+    does, by Sluka's popup's own names, and the words laid over the game do not."""
+    context = browser.new_context(viewport={"width": 1260, "height": 679})
+    context.add_init_script("globalThis.__popupCss = " + json.dumps(
+        ".panel { outline: 3px solid rgb(4, 5, 6) !important; } .defs li { color: rgb(13, 14, 15) !important; }"
+        " .vw { outline: 3px solid rgb(4, 5, 6) !important; }"))
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{site}/test.html")
+    page.wait_for_function("() => globalThis.__shapes.length > 0 && globalThis.__calls.some(([n, b]) => n === 'vision/say' && b.msg.t === 'hello')")
+    show(page)
+    page.locator(".vw[data-i='2']").first.click()
+    page.wait_for_selector("#panel:not([hidden])")
+    assert page.eval_on_selector("#panel", "(n) => getComputedStyle(n).outlineColor") == "rgb(4, 5, 6)"
+    assert page.eval_on_selector("#panel .defs li", "(n) => getComputedStyle(n).color") == "rgb(13, 14, 15)"
+    assert page.eval_on_selector(".vw", "(n) => getComputedStyle(n).outlineColor") != "rgb(4, 5, 6)"
     assert not errors, errors
