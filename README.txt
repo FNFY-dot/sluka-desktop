@@ -1,4 +1,4 @@
-Sluka Desktop 0.21.1 for Windows
+Sluka Desktop 0.22.0 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -13,6 +13,19 @@ icon, its button in the taskbar -- with Windows' own web view inside them
 (WebView2, the engine of Edge, which comes with Windows apart from the
 Edge browser).  One more page that is never shown holds Sluka's
 background worker.
+
+New in 0.22.0:
+
+- More than one floating subtitle bar, up to five: Bar 1 the game's
+  line as always, each other bar that line in another language you
+  learn, its own words, colours, panel and cards.  How many: the ⋯ on
+  the Floating subtitles button.  Each bar wears its number (Bar 1 an
+  origin mark) and is moved and sized on its own.  Your numbers are
+  as with one bar: Bars 2 to 5 add no words read and no listening.
+- Each bar's tab in Game text: its language, and its translator --
+  Google Translate, DeepL or Microsoft Translator (Bing's), the last
+  two with your own free key.
+- Karaoke's ⋯ opens karaoke's settings at once.
 
 New in 0.21.1:
 
@@ -102,7 +115,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.21.1.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.22.0.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -157,7 +170,7 @@ again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
 Coming from 0.11.0 or later: the new Setup offers "Update
-Sluka Desktop to 0.21.1" on its page after the licence agreement.  From
+Sluka Desktop to 0.22.0" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -222,7 +235,8 @@ backup made in Sluka's Settings.
   At its bottom: Game text, which opens the game text menu in the panel
   (section 7), its dot green while a game's text is coming in, amber while
   it waits for one, blue for the clipboard or another program; Floating
-  subtitles, on and off (section 6); Karaoke, on and off, its ⋯ opening
+  subtitles, on and off, its ⋯ choosing how many bars (section 6);
+  Karaoke, on and off, its ⋯ opening
   karaoke's menu (section 7); and Sluka game & social, on and off, its
   features (to come) behind a lock in the panel until it is on.  A menu
   takes the buttons' place; the arrow at its top left goes back to them
@@ -579,6 +593,47 @@ which runs whether or not mpv does ([mpv] enabled).  If clicks going
 through ever make it vanish on your PC, untick "Clicks go through the
 floating subtitles" in the window menu.
 
+More than one bar, for reading a game in two (or more) of the languages
+you learn: the ⋯ on the Floating subtitles button in the side panel
+chooses how many, 1 to 5.  Bar 1 is the bar above, the game's own line
+(from the game text menu or another program), with karaoke and the
+Anki clip.  Each other bar shows Bar 1's line put into another language
+you learn, coloured, graded and carded in that language as any line is
+(a card from it has its sentence, without the game's sound or picture:
+those are Bar 1's line's).  Being a translation, a line on Bars 2 to 5
+is not counted as read: it adds no words read and teaches no reading
+pace, however long it is up.  What you do there counts as anywhere (a
+word clicked, a level set, a card made).  Listening stays Bar 1's alone:
+half of the time the game is played, whatever the number of bars.  While there is more than one, each
+bar wears its number at its top left -- Bar 1's mark green, ringed and
+pinned in gold, the origin -- and each is moved, sized, put on another
+screen and set to let clicks through on its own (data\bar-2.json ...).
+They come and go with Bar 1, and have no cross: fewer is chosen with the
+⋯.
+
+Each bar past the first is set under its tab in Game text (Bar 1,
+Bar 2 ... above the Game, Screen tabs, which are Bar 1's): its language,
+one of those you learn, and what translates into it:
+
+    Google Translate      no key: as Sluka's word panel translates, the
+                          language a line is in found by Google
+    DeepL                 your own free DeepL API key (DeepL API Free,
+                          500,000 characters a month: deepl.com/pro-api)
+    Microsoft Translator  Bing's translator: your own free Azure
+                          Translator key (free tier F0, 2 million
+                          characters a month), and its region where the
+                          key is a regional one (westeurope, ...)
+
+Each service is used by its own official API, and only with your key;
+a key is kept on this computer only (data\translators.json), sent to
+its own service alone, never written to the log, and shown in the menu
+only by its last four characters.  The lines are sent to the
+translator chosen, one at a time as they come, each bar in turn on its
+own: a line that comes while one is translated waits, and one no longer
+the newest when its turn comes is left out.  A line not translated (no
+key yet, the month's characters used up, no answer) is shown as it
+came, and the bar's tab says why; its last line is shown there too.
+
 
 7. Game text
 ------------
@@ -837,8 +892,7 @@ missed or one too many is put right where the speaker breathes.  As a line
 ends, how many beats it took against how many syllables it has tunes the
 pace for that game's next lines (kept by the floating subtitles' page).
 A line not voiced lights nothing.  Karaoke's button in the side panel
-turns it on and off (on by default); its ⋯, "More karaoke options", opens
-its menu: the same switch, what it is listening to and how many lines it
+turns it on and off (on by default); its ⋯ opens its menu: the same switch, what it is listening to and how many lines it
 has lit, and "Start the pace again", which forgets the pace tuned for the
 game (the one karaoke listens to, or every game's where there is none).
 
@@ -1445,6 +1499,17 @@ in forms the other cannot read.
 
 Tested on Linux, with the same code that runs on Windows:
 
+- More than one bar (test_bars.py, test_bar_page.py, test_dock_page.py):
+  through the app, as many bar windows as bars chosen while the floating
+  subtitles are on, each its own page, shape, clicks, screen and player
+  of the engine's, Bar 1 as before, all back at the next start; each
+  bar's line put into its language in turn (already in it: as it is; not
+  translated: as it came, and why); Bars 2 to 5 adding no words read,
+  no pace and no listening, Bar 1 counting as before; DeepL's and Microsoft's own APIs
+  asked as they document, keys checked, kept, never told back; in a real
+  Chromium, each bar's mark in its window's shape, the ⋯ menu, the bar
+  tabs and each bar's pane; karaoke's ⋯ straight to its settings.
+
 - Sluka 0.7.4 and 0.7.6, each: every part of the extension the app
   borrows found in both; Anki cards with their audio clip (0.7.6: in the
   Audio clip format chosen); a popup style on the floating subtitles' and
@@ -1949,7 +2014,7 @@ Tested on Linux, with the same code that runs on Windows:
   panel in and out, the handle and a click outside closing it; its three
   long buttons at the bottom (the subtitles' alone where there is no game
   text); the subtitles and karaoke turned on and off, green while on, the
-  handle too; karaoke's ⋯, its bubble and its menu, "Start the pace again"
+  handle too; karaoke's ⋯ and its menu, "Start the pace again"
   asked of the app and the floating subtitles' page forgetting that game's
   pace (or all); the game text menu in the panel, its tabs as before and no
   karaoke switch in them; the back arrow and Esc returning to the buttons;
@@ -2225,7 +2290,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.21.1.exe --headless find
+      .\Sluka-Desktop-Setup-0.22.0.exe --headless find
 - Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -2440,7 +2505,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.21.1.exe --headless find
+      .\Sluka-Desktop-Setup-0.22.0.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2538,8 +2603,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.21.1.exe --headless license
+    .\Sluka-Desktop-Setup-0.22.0.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.21.1.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.22.0.exe --headless install --accept-license

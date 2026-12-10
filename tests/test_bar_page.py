@@ -774,3 +774,32 @@ def test_your_own_meaning_by_sluka_s_names(browser, site):
     assert page.eval_on_selector_all("#panel .body > *", "els => els.map(e => e.className)") == ["own mine", "defs"]
     assert page.locator("#panel .own .own-text").inner_text() == "my own meaning"
     assert not errors, errors
+
+
+def test_more_than_one_bar_each_with_its_mark(browser, site):
+    """0.22.0 (bars.py): with more than one bar, each its mark -- Bar 1's the origin's, the others' their number --
+    drawn on (the window's shape takes it in); one alone, none.  Bars 2 to 5 ask at addresses of their own (bar2/...),
+    and have no ✕ (they come and go with Bar 1 and how many bars there are)."""
+    one, errors = open_bar(browser, site)
+    assert one.locator("#mark").is_hidden()
+    first, errors1 = open_bar(browser, site, "?count=3")
+    mark = first.locator("#mark")
+    mark.wait_for(state="visible")
+    assert mark.inner_text() == "1" and "origin" in mark.get_attribute("class")
+    assert first.locator("[data-act='close']").count() == 1
+    third, errors3 = open_bar(browser, site, "?bar=3&count=3")
+    mark3 = third.locator("#mark")
+    mark3.wait_for(state="visible")
+    assert mark3.inner_text() == "3" and "origin" not in mark3.get_attribute("class")
+    assert third.locator("[data-act='close']").count() == 0
+    asked = {n.split("/")[0] for n, _ in third.evaluate("() => globalThis.__calls")}
+    assert asked == {"bar3"}
+    # Its mark is in the window's shape: never cut off.
+    box = mark3.bounding_box()
+    shape = third.evaluate("() => globalThis.__shapes.at(-1)")
+    assert any(r[0] <= box["x"] and r[1] <= box["y"] and r[0] + r[2] >= box["x"] + box["width"] for r in shape["rects"])
+    third.screenshot(path=str(SHOTS / "bar-3-of-3.png"))
+    # Down to one: the mark goes.
+    first.evaluate("() => globalThis.__push({ t: 'set', state: { n: 1, count: 1 } })")
+    first.wait_for_function("() => document.getElementById('mark').hidden")
+    assert not errors and not errors1 and not errors3, (errors, errors1, errors3)

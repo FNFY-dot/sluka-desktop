@@ -103,6 +103,10 @@ const TRACK_CODES = {
 };
 
 /** How many of the dictionary's own meanings the panel in mpv lists, which cannot be scrolled. */
+/** Bars 2 to 5 of the floating subtitles (0.22.0, bars.py): Bar 1's line in another language, a bar as Bar 1 is --
+ *  but for what is Bar 1's alone (karaoke's readings, a card's sound and picture from the game). */
+const EXTRA_BAR = /^bar[2-5]$/;
+
 /** What the script and this page say to each other, counted up when it changes shape (mpv/sluka.lua PROTOCOL). */
 const PROTOCOL = 2;
 const SENSES_SHOWN = 6;
@@ -594,6 +598,10 @@ async function line(player, m) {
   // Answered first: what is read is counted after (progress.js), and nothing there can hold a line up.
   // A line heard (the floating subtitles' Audio tab): listened to, not read -- the time played counts it already.
   // Nothing is read while it is up, and it teaches the reading pace nothing.
+  // Bars 2 to 5 (bars.py): Bar 1's line, put into another language -- a translation looked at, not text read in it.
+  // Nothing is counted for being up there: no words read, no pace, no time. What is done there (a word clicked, a
+  // level set, a card made) counts as anywhere, and the game's time played is Bar 1's alone (playclock.py).
+  if (EXTRA_BAR.test(player.key)) return;
   if (m.heard) await tracked(() => progress?.shown(player, false));
   else await tracked(() => progress?.line(player, kindOf(player), L, text, words, m));
 }
@@ -859,7 +867,7 @@ async function lookup(player, m) {
   await send(player, { t: 'entry', id: m.id, tok: m.tok, ...entry, ...looks, ...(anki ? { anki } : {}), ...(tools ? { tools } : {}) });
   // Settings → Voice → "Say a word when you open it", as a click on a page says it (content/reader.js sayOnClick):
   // a word of mpv's subtitles once the video is paused, as a page's video words wait for theirs.
-  if (tools?.say && settings.tts?.sayOnClick && (GAME_PLAYERS.has(player.key) || m.paused === true)) {
+  if (tools?.say && settings.tts?.sayOnClick && (GAME_PLAYERS.has(kindOf(player)) || m.paused === true)) {
     speakWord(player, m).catch(report);
   }
 }
@@ -2160,7 +2168,7 @@ function moment(name) {
 }
 
 function kindOf(player) {
-  return player.key === 'bar' || player.key === 'vision' ? player.key : 'mpv';
+  return player.key === 'bar' || player.key === 'vision' ? player.key : EXTRA_BAR.test(player.key) ? 'bar' : 'mpv';
 }
 
 async function tracked(fn) {

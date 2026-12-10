@@ -154,6 +154,7 @@ class Host:
         self.mpv = None  # set by the app when the mpv bridge is on
         self.anki = None  # and the bridge to Anki's review screen
         self.bar = None  # and the floating subtitles (bar.py)
+        self.bars = None  # and Bars 2 to 5, Bar 1's line in other languages (bars.py)
         self.games = None  # and the game text that goes into them (gametext.py)
         self.social = None  # and Sluka game & social (social.py)
         self.pad = None  # and a game controller for mpv and the floating subtitles (pad.py)
@@ -356,6 +357,37 @@ class Host:
                 respond(error_response(404, "the floating subtitles are not to be had here"))
                 return
             self.bar.api(name[4:], req, respond)
+            return
+
+        if len(name) > 5 and name.startswith("bar") and name[3] in "2345" and name[4] == "/":
+            # Bars 2 to 5's pages (bars.py): each its own, as Bar 1's.
+            extra = self.bars.extra.get(int(name[3])) if self.bars else None
+            if extra is None:
+                respond(error_response(404, "no such bar here"))
+                return
+            extra.api(name[5:], req, respond)
+            return
+
+        if name.startswith("bars/"):
+            if not self.bars:
+                respond(error_response(404, "only one floating subtitle bar here"))
+                return
+            site = str(req.headers.get("sec-fetch-site", "") or "").lower()
+            if site and site not in ("same-origin", "none"):
+                respond(error_response(403, "forbidden"))  # (its keys are the app's pages' alone)
+                return
+            if req.method != "POST":
+                respond(error_response(405, "ask with POST"))
+                return
+            try:
+                args = json.loads((req.body or b"{}").decode("utf-8")) if req.body else {}
+            except (ValueError, UnicodeDecodeError):
+                respond(error_response(400, "not JSON"))
+                return
+            if not isinstance(args, dict) or len(req.body or b"") > 16 * 1024:
+                respond(error_response(400, "not an object"))
+                return
+            respond(self.bars.api(name[5:], args))
             return
 
         if name.startswith("games/"):
@@ -786,6 +818,11 @@ class Host:
                 self.games.close()
             except Exception:
                 log.exception("closing the game text")
+        if self.bars:
+            try:
+                self.bars.close()
+            except Exception:
+                log.exception("closing the other floating subtitle bars")
         if self.bar:
             try:
                 self.bar.close()

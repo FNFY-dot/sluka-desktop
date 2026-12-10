@@ -233,14 +233,9 @@ def test_the_side_panel_from_its_handle(browser, site):
     assert handle.get_attribute("data-on") is None
     kara.locator(".kt").click()
     page.wait_for_function(f"() => document.querySelector('{root}').shadowRoot.querySelector('.long.kara').classList.contains('on')")
-    # Its ⋯: a small bubble, "More karaoke options", which opens its menu in the panel, in the buttons' place.
-    bubble = page.locator(f"{root} .bubble")
-    assert not bubble.is_visible()
+    # Its ⋯: its menu in the panel, in the buttons' place, at once (0.22.0: no bubble on the way).
+    assert kara.locator(".more").get_attribute("title") == "Karaoke settings"
     kara.locator(".more").click()
-    bubble.wait_for(state="visible")
-    assert bubble.inner_text() == "More karaoke options"
-    shot(page, "side-karaoke-bubble")
-    bubble.click()
     menu = page.locator(f"{root} .kara-view")
     menu.wait_for(state="visible")
     assert not page.locator(f"{root} .home").is_visible()
@@ -2272,3 +2267,77 @@ def test_sluka_social_hidden_until_released(browser, site):
     assert page2.locator(f"{root} .long.social").count() == 1 and page2.locator(f"{root} .room .icon-lock").count() == 1
     assert page2.locator(f"{root} .side > .legal").locator("a, button").count() == 3
     assert not errors and not errors2, (errors, errors2)
+
+
+def test_how_many_bars_and_each_bar_s_tab(browser, site):
+    """0.22.0: the floating subtitles' ⋯ -- how many bars, 1 to 5 (bars.py) -- and, with more than one, a tab for
+    each above Game text's tabs: Bar 1's being those (its mark the origin's), each other's its language, its
+    translator (Google, DeepL or Microsoft, the last two with the user's own key) and its last line."""
+    page, errors = open_page(browser, site)
+    root = "sluka-desktop-dock"
+    open_side(page)
+    more = page.locator(f"{root} .sub-more")
+    more.wait_for(state="visible")
+    assert page.locator(f"{root} .home .buttons > *").count() == 4   # (the ⋯ in the floating subtitles' own place)
+    menu = page.locator(f"{root} .barsmenu")
+    assert not menu.is_visible()
+    more.click()
+    menu.wait_for(state="visible")
+    assert menu.locator("[aria-checked='true']").inner_text() == "1"
+    menu.locator("[data-n='3']").click()
+    page.wait_for_function("() => globalThis.__calls.some(([n, b]) => n === 'bars/count' && b.count === 3)")
+    page.wait_for_function(f"() => document.querySelector('{root}').shadowRoot.querySelector('.barsmenu [aria-checked=\"true\"]').textContent === '3'")
+    shot(page, "bars-menu")
+    # A click anywhere else puts it away; the floating subtitles' button still turns them on and off.
+    page.locator(f"{root} .side .top").click()
+    assert not menu.is_visible()
+    page.locator(f"{root} .long.sub").click()
+    page.wait_for_function("() => globalThis.__calls.some(([n]) => n === 'bar/toggle')")
+    # Game text: Bar 1, Bar 2, Bar 3 above its own tabs; Bar 1's being those.
+    page.locator(f"{root} .long.game").click()
+    tabs = page.locator(f"{root} .bartabs button")
+    tabs.first.wait_for()
+    assert [t.inner_text().replace("\n", " ") for t in tabs.all()] == ["1 Bar 1", "2 Bar 2", "3 Bar 3"]
+    assert tabs.first.locator(".mk.origin").count() == 1 and tabs.nth(1).locator(".mk.origin").count() == 0
+    assert page.locator(f"{root} .panel .tabs[role='tablist']").first.is_visible()
+    # Bar 2: its language and translator; the sources' tabs not there.
+    tabs.nth(1).click()
+    pane = page.locator(f"{root} .barpane")
+    pane.wait_for(state="visible")
+    assert not page.locator(f"{root} .panel > .tabs").is_visible()
+    assert pane.locator("select").input_value() == "es"
+    assert pane.locator("input[value='google']").is_checked()
+    pane.locator("select").select_option("fr")
+    page.wait_for_function("() => globalThis.__calls.some(([n, b]) => n === 'bars/set' && b.n === 2 && b.lang === 'fr')")
+    pane.locator("input[value='deepl']").check()
+    page.wait_for_function("() => globalThis.__calls.some(([n, b]) => n === 'bars/set' && b.n === 2 && b.translator === 'deepl')")
+    pane.locator(".keynote:has-text('No key yet')").wait_for()
+    deepl = pane.locator("input[aria-label='DeepL key']")
+    deepl.fill("short")
+    deepl.press("Enter")
+    pane.locator(".keynote:has-text('does not look like a DeepL key')").wait_for()
+    deepl.fill("0123456789abcdef:fx")
+    pane.locator(".translator").nth(0).get_by_role("button", name="Save").click()
+    page.wait_for_function("() => globalThis.__calls.some(([n, b]) => n === 'bars/keys' && b.deepl === '0123456789abcdef:fx')")
+    page.wait_for_function(f"() => document.querySelector('{root}').shadowRoot.querySelector(\"input[aria-label='DeepL key']\").placeholder.includes(':fx')")
+    assert deepl.input_value() == ""                                         # (never shown again, only its end)
+    shot(page, "bars-tab-2")
+    # Back to one bar: the tabs go, Game text as it was.
+    tabs.first.click()
+    assert not pane.is_visible() and page.locator(f"{root} .panel > .tabs").is_visible()
+    page.evaluate("() => { globalThis.__bars.count = 1; }")
+    page.locator(f"{root} .side .back").click()
+    page.locator(f"{root} .long.game").click()
+    page.wait_for_function(f"() => document.querySelector('{root}').shadowRoot.querySelector('.bartabs').hidden")
+    assert not errors, errors
+
+
+def test_one_bar_where_the_app_can_show_no_more(browser, site):
+    """Where the app's windows can show only one bar (not Windows), or there is no such call: no ⋯ at all."""
+    for query in ("?bars=no", "?bars=none"):
+        page, errors = open_page(browser, site, query)
+        open_side(page)
+        time.sleep(0.4)
+        assert not page.locator("sluka-desktop-dock .sub-more").is_visible()
+        assert page.locator("sluka-desktop-dock .long.sub").is_visible()
+        assert not errors, errors

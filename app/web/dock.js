@@ -16,6 +16,8 @@
  *   selection has it; and Sluka Vision, a game's whole window read and its
  *   words laid over it;
  *   Karaoke, on and off, its ⋯ opening karaoke's own menu in the panel.
+ *   The floating subtitles' ⋯ (0.22.0): how many bars, 1 to 5 (bars.py); each bar past the first set under its tab
+ *   in Game text.
  *
  * A menu takes the buttons' place, a back arrow at the top left returning to
  * them.  The handle, and the subtitles' and karaoke's buttons, are green
@@ -712,14 +714,63 @@
       background: transparent; color: inherit; font: 700 16px/1 system-ui, sans-serif; letter-spacing: .04em; cursor: pointer;
     }
     .long.kara .more:hover, .long.kara .more[aria-expanded='true'] { background: rgb(var(--chip) / var(--chip-hover-a)); }
-    .bubble {
-      position: absolute; right: 4px; bottom: calc(100% + 6px); z-index: 2; margin: 0; padding: 7px 12px; border: 0; border-radius: 9px;
-      background: rgb(var(--on)); color: rgb(var(--on-ink)); font: 600 12.5px/1.3 system-ui, 'Segoe UI', sans-serif; white-space: nowrap;
-      box-shadow: 0 6px 18px rgb(var(--shade) / var(--shade-a)); cursor: pointer;
+    /* The floating subtitles' ⋯ (0.22.0), over its button's right end, and the menu it opens: how many bars. */
+    .subwrap { position: relative; }
+    .subwrap.with-more .long.sub { padding-right: 46px; }
+    .subwrap .sub-more {
+      position: absolute; right: 7px; top: 50%; margin-top: -16px; width: 32px; height: 32px; border: 0; border-radius: 9px;
+      padding: 0; display: grid; place-items: center; background: transparent; color: rgb(var(--ink));
+      font: 700 16px/1 system-ui, sans-serif; letter-spacing: .04em; cursor: pointer;
     }
-    .bubble::after {
-      content: ''; position: absolute; right: 14px; top: 100%; border: 6px solid transparent; border-top-color: rgb(var(--on));
+    .subwrap .sub-more[hidden] { display: none; }
+    .subwrap .long.sub[aria-pressed='true'] ~ .sub-more { color: rgb(var(--good)); }
+    .subwrap .sub-more:hover, .subwrap .sub-more[aria-expanded='true'] { background: rgb(var(--chip) / var(--chip-hover-a)); }
+    .subwrap .sub-more:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+    .barsmenu {
+      position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 3; width: 270px; padding: 12px 12px 10px; border-radius: 14px;
+      background: rgb(var(--bg)); color: rgb(var(--ink));
+      box-shadow: 0 0 0 1px rgb(var(--ring) / .18), 0 10px 28px rgb(var(--shade) / var(--shade-a));
     }
+    .barsmenu[hidden] { display: none; }
+    .barsmenu h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: rgb(var(--ink2)); }
+    .barsmenu .tabs { margin: 0 0 8px; }
+    .barsmenu .tabs button[aria-checked='true'] { background: rgb(var(--on)); color: rgb(var(--on-ink)); }
+    .barsmenu p { margin: 0; font-size: 12px; color: rgb(var(--ink3)); }
+    /* A bar's mark, as on the bar: Bar 1's the origin's -- green, ringed and pinned in gold -- the others' their number. */
+    .mk {
+      position: relative; flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+      font: 700 10.5px/1 system-ui, 'Segoe UI', sans-serif; background: #2b2d31; color: #fff;
+    }
+    .mk.origin { background: #3aa76d; box-shadow: 0 0 0 1.5px #f2c14e; }
+    .mk.origin::after {
+      content: ''; position: absolute; right: -3px; top: -3px; width: 6px; height: 6px; border-radius: 1px;
+      background: #f2c14e; transform: rotate(45deg);
+    }
+    .bartabs { display: flex; gap: 6px; margin: 0 12px 8px; }
+    .bartabs[hidden] { display: none; }
+    .bartabs button {
+      flex: 1; border: 0; border-radius: 10px; padding: 6px 4px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+      background: transparent; color: rgb(var(--ink2)); box-shadow: inset 0 0 0 1px rgb(var(--ring) / .22);
+      display: flex; gap: 6px; align-items: center; justify-content: center; white-space: nowrap;
+    }
+    .bartabs button:hover { color: rgb(var(--ink)); }
+    .bartabs button[aria-selected='true'] { box-shadow: inset 0 0 0 2px rgb(var(--good)); color: rgb(var(--good)); background: rgb(var(--good) / .08); }
+    .bartabs button:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
+    .tabs[hidden], .body[hidden] { display: none; }
+    .barpane .opt { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 4px; cursor: pointer; }
+    .barpane .opt input { margin-top: 3px; }
+    .barpane .opt .s { display: block; font-size: 12px; color: rgb(var(--ink3)); }
+    .barpane .keyrow { display: flex; gap: 6px; margin: 4px 0 4px 24px; }
+    .barpane .keyrow .grow, .barpane .keyrow .region { flex: 1; min-width: 0; }
+    .barpane input[type='password'], .barpane input.region {
+      height: 30px; border-radius: 8px; border: 0; padding: 0 9px; font: inherit; color: rgb(var(--ink));
+      background: rgb(var(--field)); box-shadow: inset 0 0 0 1px rgb(var(--ring) / .2);
+    }
+    .barpane .keynote { margin-left: 24px; }
+    .barpane .keynote:empty { display: none; }
+    .barpane .keynote[data-error='1'] { color: rgb(var(--bad)); }
+    .barpane .lastline { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgb(var(--chip) / var(--chip-a)); font-size: 12.5px; overflow-wrap: anywhere; }
+    .barpane .lastline .bad { color: rgb(var(--bad)); }
     .dot {
       position: absolute;
       right: 10px;
@@ -1076,7 +1127,11 @@
   let karaButton = null;
   let karaToggle = null;
   let karaMore = null;
+  /** The floating subtitles' ⋯ and the small menu it opens (how many bars), where there may be more than one. */
+  let subMore = null;
   let bubble = null;
+  /** Bars 2 to 5 (bars.py), as the app last said: {count, shown, most, bars, langs, keys}; null where there is one. */
+  let barsState = null;
   let dot = null;
   let barOn = false;
   let karaOn = false;
@@ -3839,7 +3894,167 @@
   function hideBubble() {
     if (!bubble || bubble.hidden) return;
     bubble.hidden = true;
-    karaMore.setAttribute('aria-expanded', 'false');
+    subMore?.setAttribute('aria-expanded', 'false');
+  }
+
+  /* ------------------------------------------------------------------ more than one bar (0.22.0, bars.py) */
+
+  /** A bar's mark, as on the bar itself: Bar 1's the origin's (the game's own line), the others' their number. */
+  function barMark(n) {
+    return el('span', { class: n === 1 ? 'mk origin' : 'mk', text: String(n), 'aria-hidden': 'true' });
+  }
+
+  /** The floating subtitles' ⋯ menu: how many bars, 1 to 5. */
+  function barsMenu() {
+    const seg = el('div', { class: 'tabs count', role: 'radiogroup', 'aria-label': 'Bars on the screen' });
+    for (let n = 1; n <= 5; n += 1) {
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': 'false', text: String(n), dataset: { n: String(n) },
+        title: n === 1 ? 'One bar: the game’s line' : `${n} bars: the game’s line, and ${n - 1} other language${n > 2 ? 's' : ''}` });
+      b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const got = await call('bars/count', { count: n });
+        if (got && got.count) showBars(got);
+      });
+      seg.append(b);
+    }
+    return el('div', { class: 'barsmenu', role: 'dialog', 'aria-label': 'Bars on the screen', hidden: true },
+      el('h4', { text: 'Bars on the screen' }), seg,
+      el('p', { text: 'Bar 1 shows the game’s line; each other bar shows it put into another language you learn. '
+        + 'Each is set under its tab in Game text.' }));
+  }
+
+  async function loadBars() {
+    const got = await call('bars/state', {});
+    showBars(got && Number.isInteger(got.count) ? got : null);
+  }
+
+  /** The bars as the app says they are: the ⋯ (where there may be more than one), its menu, Game text's tabs. */
+  function showBars(got) {
+    barsState = got && got.most > 1 ? got : null;
+    if (subMore) {
+      subMore.hidden = !barsState;
+      subMore.parentElement?.classList.toggle('with-more', !!barsState);
+      if (!barsState) hideBubble();
+    }
+    for (const b of bubble?.querySelectorAll('[data-n]') || []) {
+      b.setAttribute('aria-checked', String(!!barsState && Number(b.dataset.n) === barsState.count));
+    }
+    if (ui && ui.barTabs) renderBars();
+  }
+
+  /** Game text's bar tabs (while there is more than one bar), and the pane of the one chosen past the first. */
+  function renderBars() {
+    const shown = barsState ? barsState.shown : 1;
+    if (!(ui.barSel >= 1 && ui.barSel <= shown)) ui.barSel = 1;
+    ui.barTabs.hidden = shown < 2;
+    if (shown < 2) ui.barTabs.replaceChildren();
+    else if (ui.barTabs.childElementCount !== shown) {
+      ui.barTabs.replaceChildren(...Array.from({ length: shown }, (_, i) => {
+        const n = i + 1;
+        const tab = el('button', { type: 'button', role: 'tab', 'aria-selected': 'false', dataset: { bar: String(n) },
+          title: n === 1 ? 'Bar 1: the game’s own line, from these tabs' : `Bar ${n}: Bar 1’s line in another language` },
+        barMark(n), `Bar ${n}`);
+        tab.addEventListener('click', () => {
+          ui.barSel = n;
+          ui.barBuilt = 0;
+          renderBars();
+        });
+        return tab;
+      }));
+    }
+    for (const tab of ui.barTabs.children) tab.setAttribute('aria-selected', String(Number(tab.dataset.bar) === ui.barSel));
+    const other = shown >= 2 && ui.barSel > 1;
+    ui.tabsRow.hidden = other;
+    ui.bodyBox.hidden = other;
+    ui.barPane.hidden = !other;
+    if (other) renderBarPane(ui.barSel);
+    clearInterval(ui.barTimer);
+    ui.barTimer = other && panelOpen ? setInterval(() => { if (panelOpen) loadBars(); }, 2000) : 0;
+  }
+
+  const TRANSLATORS = [
+    ['google', 'Google Translate', 'No key needed. As Sluka’s word panel translates; the language a line is in found by Google.'],
+    ['deepl', 'DeepL', 'Your own free DeepL API key (500,000 characters a month), at deepl.com/pro-api.'],
+    ['microsoft', 'Microsoft Translator', 'Bing’s translator: your own free Azure Translator key (2 million characters a month).'],
+  ];
+
+  function renderBarPane(n) {
+    const bar = (barsState?.bars || []).find((b) => b.n === n);
+    if (!bar) return;
+    const keys = barsState.keys || {};
+    if (ui.barBuilt !== n) {
+      ui.barBuilt = n;
+      const name = `bar-${n}-by`;
+      ui.barLang = el('select', { class: 'wide', 'aria-label': `Bar ${n}’s language` });
+      ui.barLang.addEventListener('change', async () => showBars(await call('bars/set', { n, lang: ui.barLang.value })));
+      ui.barBy = {};
+      const choices = TRANSLATORS.map(([key, label, about]) => {
+        const radio = el('input', { type: 'radio', name, value: key });
+        radio.addEventListener('change', async () => showBars(await call('bars/set', { n, translator: key })));
+        ui.barBy[key] = radio;
+        const row = el('label', { class: 'opt' }, radio, el('span', {}, label, el('span', { class: 's', text: about })));
+        if (key === 'google') return row;
+        const input = el('input', { type: 'password', class: 'grow', autocomplete: 'off', spellcheck: 'false',
+          'aria-label': `${label} key`, placeholder: 'Paste your key' });
+        const save = el('button', { type: 'button', class: 'btn', text: 'Save' });
+        const forget = el('button', { type: 'button', class: 'btn', text: 'Remove' });
+        const note = el('div', { class: 'small keynote' });
+        const region = key === 'microsoft'
+          ? el('input', { type: 'text', class: 'region', 'aria-label': 'Its region', placeholder: 'region (westeurope…); empty: global' }) : null;
+        const send = async (value) => {
+          const body = { [key]: value };
+          if (region) body.microsoft_region = region.value.trim();
+          const got = await call('bars/keys', body);
+          input.value = '';
+          note.dataset.error = got && got.ok === false ? '1' : '';
+          note.textContent = got && got.ok === false ? (got.error || 'The key could not be kept.') : '';
+          if (got && got.count) showBars(got);
+        };
+        save.addEventListener('click', () => send(input.value.trim()));
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(input.value.trim()); });
+        forget.addEventListener('click', () => send(''));
+        ui[`barKey_${key}`] = { input, note, forget, region };
+        return el('div', { class: 'translator' }, row,
+          el('div', { class: 'keyrow' }, input, save, forget), region ? el('div', { class: 'keyrow' }, region) : null, note);
+      });
+      ui.barLast = el('div', { class: 'card lastline' });
+      ui.barPane.replaceChildren(
+        el('p', { text: `Bar 1’s line, put into another language you learn: the game’s own text is Bar 1’s, as its sources, `
+          + 'karaoke and the Anki clip are. Its words are read, coloured and carded in its own language.' }),
+        el('div', { class: 'row' }, el('span', { class: 'grow', text: 'Language' }), ui.barLang),
+        el('div', { class: 'sec', text: 'Translated by' }),
+        ...choices,
+        ui.barLast,
+        el('p', { class: 'small', text: 'The lines are sent to the translator you choose, one at a time as they come. '
+          + 'A key stays on this computer and goes to its own service alone.' }));
+    }
+    const langs = barsState.langs || [];
+    const wanted = [['', 'Choose a language…'], ...langs.map((l) => [l.id, l.name + (l.sluka ? ' (Sluka’s)' : '')])];
+    if (bar.lang && !langs.some((l) => l.id === bar.lang)) wanted.push([bar.lang, bar.lang]);
+    const seen = [...ui.barLang.options].map((o) => o.value).join('|');
+    if (seen !== wanted.map(([v]) => v).join('|')) ui.barLang.replaceChildren(...wanted.map(([value, text]) => el('option', { value, text })));
+    if (root.activeElement !== ui.barLang) ui.barLang.value = bar.lang || '';
+    for (const [key, radio] of Object.entries(ui.barBy)) radio.checked = bar.translator === key;
+    for (const key of ['deepl', 'microsoft']) {
+      const k = ui[`barKey_${key}`];
+      const there = !!keys[key];
+      k.forget.hidden = !there;
+      k.input.placeholder = there ? `Key saved (…${keys[`${key}_end`] || ''})` : 'Paste your key';
+      k.input.title = there ? 'Paste another key here to change it' : '';
+      if (k.region && root.activeElement !== k.region) k.region.value = keys.microsoft_region || '';
+      if (!k.note.dataset.error) k.note.textContent = bar.translator === key && !there ? 'No key yet: this bar shows Bar 1’s line as it is.' : '';
+    }
+    const last = bar.last || {};
+    ui.barLast.replaceChildren(el('b', { text: 'Last line' }));
+    if (!last.at) ui.barLast.append(el('div', { class: 'small', text: barOn ? 'None yet.' : 'None yet: the floating subtitles are off.' }));
+    else if (last.ok) {
+      ui.barLast.append(el('div', { text: `${last.from || ''} → ${last.text || ''}` }),
+        el('div', { class: 'small', text: last.by ? `${(TRANSLATORS.find(([k]) => k === last.by) || [, last.by])[1]} · ${(last.ms / 1000).toFixed(1)} s · ${ago(last.at)}`
+          : `Already in this language · ${ago(last.at)}` }));
+    } else {
+      ui.barLast.append(el('div', { class: 'bad', text: last.error || 'Not translated.' }),
+        el('div', { class: 'small', text: `Shown as it came · ${ago(last.at)}` }));
+    }
   }
 
   /* ------------------------------------------------------------------ the menu */
@@ -3866,11 +4081,12 @@
     version = -1;
     poll();
     if (which !== 'game') return;
+    loadBars();
     loadProcesses();
     // The engine's files, looked at again where something was wrong with them (put back since, say).
     if (!state || !state.engine || state.engine.error) call('games/rescan', {});
     else if (state.mode === 'screen') call('games/ocr-engines', {});
-    setTimeout(() => panel.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true }), 0);
+    setTimeout(() => panel.querySelector('.bartabs:not([hidden]) [aria-selected="true"], .tabs [aria-selected="true"]')?.focus({ preventScroll: true }), 0);
   }
   function closePanel() {
     stopListening(true);
@@ -3878,6 +4094,7 @@
     panel.hidden = true;
     ui.karaView.hidden = true;
     panelOpen = false;
+    clearInterval(ui.barTimer);
     gameButton?.setAttribute('aria-expanded', 'false');
     if (ui.pill && ui.pill.parentNode !== ui.pillHome) ui.pillHome?.append(ui.pill);
   }
@@ -4524,11 +4741,19 @@
       ui.karaModel);
 
     ui.pillHome = el('h2', {}, 'Game text', ui.pill);
+    // (0.22.0) With more than one bar: a tab for each above the sources' tabs, Bar 1's being these; the others' a pane each.
+    ui.barTabs = el('div', { class: 'bartabs', role: 'tablist', 'aria-label': 'Which bar', hidden: true });
+    ui.barPane = el('div', { class: 'body barpane', role: 'tabpanel', hidden: true });
+    ui.barSel = 1;
+    ui.tabsRow = tabs;
+    ui.bodyBox = el('div', { class: 'body' }, gamePane, screenPane, clipPane, audioPane, visionPane, offPane);
     panel = el('section', { class: 'panel theme', role: 'dialog', 'aria-label': 'Game text', hidden: true },
       el('header', {}, ui.pillHome,
         el('button', { type: 'button', class: 'icon', title: 'Back', 'aria-label': 'Back', html: CLOSE, onclick: () => showView('home') })),
+      ui.barTabs,
       tabs,
-      el('div', { class: 'body' }, gamePane, screenPane, clipPane, audioPane, visionPane, offPane),
+      ui.bodyBox,
+      ui.barPane,
       ui.footer);
     panel.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -5295,6 +5520,20 @@
       el('span', { html: icon }), el('span', { class: 'nm', text: name }), el('span', { class: 'st' }));
     subButton = long('b sub', SUBTITLES, 'Floating subtitles', { 'aria-pressed': 'false' });
     subButton.addEventListener('click', toggleBar);
+    // Its ⋯ (0.22.0, where the app can show more than one bar): how many bars, 1 to 5.
+    subMore = el('button', { type: 'button', class: 'more sub-more', text: '⋯', title: 'How many bars', hidden: true,
+      'aria-label': 'Floating subtitles: how many bars', 'aria-haspopup': 'true', 'aria-expanded': 'false' });
+    bubble = barsMenu();
+    subMore.addEventListener('click', (e) => {
+      e.stopPropagation();
+      bubble.hidden = !bubble.hidden;
+      subMore.setAttribute('aria-expanded', String(!bubble.hidden));
+      if (!bubble.hidden) {
+        loadBars();
+        bubble.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true });
+      }
+    });
+    const subWrap = el('div', { class: 'subwrap' }, subButton, subMore, bubble);
     const buttons = el('div', { class: 'buttons' });
     buttonsBox = buttons;
     if (GAMES) {
@@ -5307,29 +5546,22 @@
       karaToggle = el('button', { type: 'button', class: 'kt', 'aria-pressed': 'false', title: 'Karaoke: light the words as the voice says them' },
         el('span', { html: KARAOKE }), el('span', { class: 'nm', text: 'Karaoke' }), el('span', { class: 'st' }));
       karaToggle.addEventListener('click', toggleKara);
-      karaMore = el('button', { type: 'button', class: 'more', text: '⋯', title: 'More karaoke options', 'aria-label': 'More karaoke options',
-        'aria-haspopup': 'true', 'aria-expanded': 'false' });
-      bubble = el('button', { type: 'button', class: 'bubble', text: 'More karaoke options', hidden: true });
+      // (0.22.0: its settings at once, with no bubble to click on the way)
+      karaMore = el('button', { type: 'button', class: 'more', text: '⋯', title: 'Karaoke settings', 'aria-label': 'Karaoke settings' });
       karaMore.addEventListener('click', (e) => {
-        e.stopPropagation();
-        bubble.hidden = !bubble.hidden;
-        karaMore.setAttribute('aria-expanded', String(!bubble.hidden));
-        if (!bubble.hidden) bubble.focus({ preventScroll: true });
-      });
-      bubble.addEventListener('click', (e) => {
         e.stopPropagation();
         showView('karaoke');
       });
-      karaButton = el('div', { class: 'long kara', role: 'group', 'aria-label': 'Karaoke' }, karaToggle, karaMore, bubble);
+      karaButton = el('div', { class: 'long kara', role: 'group', 'aria-label': 'Karaoke' }, karaToggle, karaMore);
       // Sluka game & social: on and off; its features, to come, in the panel above the buttons.
       socialButton = long('b social', SOCIAL, 'Sluka game & social', { 'aria-pressed': 'false',
         title: 'Sluka game & social: your gaming tracked, and Sluka’s social features' });
       socialButton.addEventListener('click', toggleSocial);
-      buttons.append(gameButton, subButton, karaButton);
+      buttons.append(gameButton, subWrap, karaButton);
       if (SOCIAL_SHOWN) buttons.append(socialButton);
       else socialButton = null;
     } else {
-      buttons.append(subButton);
+      buttons.append(subWrap);
     }
     locked = SOCIAL_SHOWN
       ? el('div', { class: 'locked' }, el('span', { class: 'icon-lock', html: LOCK }),
@@ -5363,7 +5595,8 @@
       }
     });
     side.addEventListener('click', (e) => {
-      if (bubble && !bubble.hidden && !e.composedPath().includes(karaMore)) hideBubble();
+      const path = e.composedPath();
+      if (bubble && !bubble.hidden && !path.includes(subMore) && !path.includes(bubble)) hideBubble();
     });
     handle = el('button', { type: 'button', class: 'handle', 'aria-label': 'Sluka Desktop', 'aria-expanded': 'false', html: CHEVRON,
       title: 'Sluka Desktop: the floating subtitles, game text, karaoke' });
@@ -5373,6 +5606,7 @@
     document.documentElement.append(host);
     showBar(barOn);
     showKara(karaOn);
+    loadBars();
     showSocial(socialOn);
     refreshBar();
     if (GAMES) {

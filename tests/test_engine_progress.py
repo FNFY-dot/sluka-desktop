@@ -273,6 +273,36 @@ def test_the_engine_answers_as_before_and_counts_what_is_read_and_heard(browser,
     page.close()
 
 
+def test_bars_2_to_5_count_nothing_for_being_up(browser, site):
+    """Bars 2 to 5 (0.22.0) show Bar 1's line put into another language: a translation looked at, so nothing is counted
+    for it being up -- no words read, no pace, no time heard -- however long it stays and whatever reaches them."""
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{site}/test.html")
+    wait_for(page, "() => globalThis.E && E.replies !== undefined")
+    for n in (2, 3):
+        page.evaluate("(k) => E.say(k, { t: 'hello', v: 2, sub_lang: '' })", f"bar{n}")
+        wait_for(page, f"() => E.replies.some((r) => r.player === 'bar{n}' && r.msg.t === 'ready')", 60000)
+        page.evaluate("(k) => E.say(k, { t: 'line', id: 1, text: 'Hola amigo, ¿cómo estás hoy?' })", f"bar{n}")
+        wait_for(page, f"() => E.replies.some((r) => r.player === 'bar{n}' && r.msg.t === 'tokens')", 60000)
+        # Its words, as Bar 1's: clickable, coloured.
+        toks = page.evaluate(f"() => E.replies.find((r) => r.player === 'bar{n}' && r.msg.t === 'tokens').msg.toks")
+        assert len(toks) >= 4
+    page.wait_for_timeout(1500)
+    for n in (2, 3):
+        page.evaluate("(k) => E.say(k, { t: 'line', id: 2, text: 'Muy bien, gracias', heard: true })", f"bar{n}")
+        page.evaluate("(k) => E.say(k, { t: 'played', ms: 60000 })", f"bar{n}")
+        page.evaluate("(k) => E.say(k, { t: 'bye' })", f"bar{n}")
+    page.wait_for_timeout(1500)
+    sent = page.evaluate("() => E.sent.filter((m) => /^(readWords|listenNarrated|listenLocalVideo)$/.test(m.type))")
+    assert sent == [], sent
+    day = page.evaluate("() => E.today('es')")
+    assert not day.get("read") and not day.get("listenedMs"), day
+    assert not errors, errors
+    page.close()
+
+
 def test_a_slow_worker_never_holds_a_line_up(browser, site):
     page = browser.new_page()
     errors = []

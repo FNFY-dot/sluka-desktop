@@ -105,11 +105,14 @@
     labels: { tag: 'Real word', confidence: 'high confidence', reading: 'Reading', register: 'Used in', breakdown: 'Actually', explanation: 'Why', own: 'Your question' },
   };
 
-  async function api(name, body) {
-    log.push([name, body]);
+  async function api(asked, body) {
+    log.push([asked, body]);
+    // (Bars 2 to 5 ask at addresses of their own, bar2/... -- answered here as Bar 1 is)
+    const name = asked.replace(/^bar[2-5]\//, 'bar/');
     if (name === 'bar/poll') {
       if (body && body.fresh) {
-        return { msgs: [{ t: 'state', state: { x: 0.5, y: Number(params.get('y') || 0.9056), width: Number(params.get('w') || 1300), scale: 1, lock: false, through: params.has('through') }, engine: true }] };
+        return { msgs: [{ t: 'state', state: { x: 0.5, y: Number(params.get('y') || 0.9056), width: Number(params.get('w') || 1300), scale: 1, lock: false, through: params.has('through'),
+          n: Number(params.get('bar') || 1), count: Number(params.get('count') || 1) }, engine: true }] };
       }
       if (queue.length) return { msgs: queue.splice(0) };
       return new Promise((resolve) => {

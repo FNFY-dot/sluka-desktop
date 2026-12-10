@@ -91,6 +91,8 @@ BAR_WATCH_MS = 50
 #: And how often it otherwise wakes, to stay over every other window (a game as large as the screen is one too).
 BAR_TICK_MS = 1000
 BAR_TOPMOST_SECONDS = 2.0
+#: How many floating subtitle bars there may be (0.22.0, bars.py).
+BARS_MOST = 5
 #: Sluka Vision's window, laid over a game's: of the floating subtitles' kind, kept out of pictures of the screen while
 #: the screen is what it reads.
 VISION_CLASS_NAME = "SlukaDesktopVision"
@@ -365,6 +367,27 @@ def system_dark() -> bool:
         return False
 
 
+class BarWindow:
+    """One floating subtitle bar's window (0.22.0: up to five; Bar 1 the game's own line): its view, the screen it
+    covers, the parts of it drawn on, and whether clicks go through it."""
+
+    def __init__(self, n: int):
+        self.n = n
+        self.view: "View | None" = None
+        self.screen = (0, 0, 0, 0)
+        self.rects: list[tuple[int, int, int, int]] = []
+        self.live: list[tuple[int, int, int, int]] = []
+        self.whole = False
+        self.lets_through = False
+        self.takes_pointer = True
+        self.topmost_at = 0.0
+
+
+def _bar1(name: str):
+    """Bar 1's window's part, by the name the shell had for it before there were five."""
+    return property(lambda self: getattr(self.bar_wins[1], name), lambda self, value: setattr(self.bar_wins[1], name, value))
+
+
 class View:
     """One web view and the window it is in: one of the app's windows, or the never-shown one of the worker."""
 
@@ -398,6 +421,17 @@ class View:
 class Shell:
     """The application: its windows and their web views, one engine behind them, and the message loop."""
 
+    #: (bars.py) How many floating subtitle bars this shell can show.
+    bars_most = BARS_MOST
+    bar_view = _bar1("view")
+    bar_screen = _bar1("screen")
+    bar_rects = _bar1("rects")
+    bar_live = _bar1("live")
+    bar_whole = _bar1("whole")
+    bar_lets_through = _bar1("lets_through")
+    bar_takes_pointer = _bar1("takes_pointer")
+    _bar_topmost_at = _bar1("topmost_at")
+
     def __init__(self, config: Config, runtime: wv2.Runtime, origin: str, first_url: str, api=None, entry=None):
         self.config = config
         self.runtime = runtime
@@ -425,16 +459,10 @@ class Shell:
         self._stop_asked = False
         self._engine_gone = False
         self.calls: list[dict] = []  # what pages asked of the windows (the host's shell-log)
-        # The floating subtitles: their view, the screen their window covers, and the parts of it drawn on.
-        self.bar_view: View | None = None
-        self.bar_screen = (0, 0, 0, 0)
-        self.bar_rects: list[tuple[int, int, int, int]] = []
-        self.bar_live: list[tuple[int, int, int, int]] = []
-        self.bar_whole = False
-        self.bar_lets_through = False
-        self.bar_takes_pointer = True
+        # The floating subtitles: each bar's view, the screen its window covers, and the parts of it drawn on
+        # (Bar 1's under the names it always had: bar_view, bar_screen ...).
+        self.bar_wins = {n: BarWindow(n) for n in range(1, BARS_MOST + 1)}
         self._bar_class = None
-        self._bar_topmost_at = 0.0
         # Sluka Vision's window: its view, the game's inside it covers, and the parts of it drawn on.
         self.vision_view: View | None = None
         self.vision_area = (0, 0, 0, 0)
@@ -563,8 +591,11 @@ class Shell:
             self.open_window(self.first_url)
             bar = self._bar()
             if bar is not None and bar.on:
-                # Left on when the app last ended: there again.
+                # Left on when the app last ended: there again, with as many bars as there were (bars.py).
                 self._open_bar()
+                bars = getattr(self.host, "bars", None)
+                if bars is not None:
+                    bars.follow_first()
             self._loop()
         finally:
             self._teardown()
@@ -1106,11 +1137,12 @@ class Shell:
             self.by_hwnd.pop(view.hwnd, None)
         if view in self.views:
             self.views.remove(view)
-        if view is self.bar_view:
-            self.bar_view = None
-            bar = self._bar()
-            if bar is not None:
-                bar.page_gone()
+        for w in self.bar_wins.values():
+            if view is w.view:
+                w.view = None
+                bar = self._bar(w.n)
+                if bar is not None:
+                    bar.page_gone()
         if view is self.vision_view:
             self.vision_view = None
             vision = self._vision()
@@ -1194,8 +1226,8 @@ class Shell:
             # Said first: with the last window gone the app ends, and a message still up would go with it.
             self.message(f"A window of {APP_NAME} could not be shown ({com.describe(hr)}).\n"
                          f"The log may say more: {self.config.log_dir / 'sluka-desktop.log'}", None, MB_ICONWARNING)
-            if view.kind == "bar" and self._bar() is not None:
-                self._bar().set_on(False)
+            if view.kind == "bar" and self._bar(self._bar_n(view)) is not None:
+                self._bar(self._bar_n(view)).set_on(False)
             self.close_view(view)
 
         if view.kind == "vision":
@@ -1279,7 +1311,7 @@ class Shell:
         ]
         if view.kind == "bar":
             events.append((wv2.WV_ADD_WINDOW_CLOSE_REQUESTED, wv2.IID_WindowCloseRequestedEventHandler,
-                           lambda a: self._bar_off(), "add_WindowCloseRequested"))
+                           lambda a: self._bar_off(self._bar_n(view)), "add_WindowCloseRequested"))
         elif view.kind == "vision":
             events.append((wv2.WV_ADD_WINDOW_CLOSE_REQUESTED, wv2.IID_WindowCloseRequestedEventHandler,
                            lambda a: self._close_vision(), "add_WindowCloseRequested"))
@@ -1485,43 +1517,57 @@ class Shell:
 
     # ------------------------------------------------------------ the floating subtitles
 
-    def _bar(self):
-        return getattr(self.host, "bar", None) if self.host is not None else None
+    def _bar(self, n: int = 1):
+        """The floating subtitles' bar ``n`` (bar.Bar): Bar 1 the app's own, 2 to 5 those of bars.py."""
+        if self.host is None:
+            return None
+        if n == 1:
+            return getattr(self.host, "bar", None)
+        bars = getattr(self.host, "bars", None)
+        return bars.extra.get(n) if bars is not None else None
 
-    def _bar_off(self) -> None:
+    @staticmethod
+    def _bar_n(view) -> int:
+        return getattr(view, "bar_n", 1) or 1
+
+    def _bar_off(self, n: int = 1) -> None:
+        if n != 1:
+            return  # (Bars 2 to 5 come and go with Bar 1 and how many there are: none is closed alone)
         bar = self._bar()
         if bar is not None:
             bar.set_on(False)
         elif self.bar_view is not None:
             self.close_view(self.bar_view)
 
-    def open_bar(self) -> None:
-        """The floating subtitles' window, from any thread."""
-        self.post(self._open_bar)
+    def open_bar(self, n: int = 1) -> None:
+        """The floating subtitles' window (bar ``n``), from any thread."""
+        self.post(lambda: self._open_bar(int(n)))
 
-    def close_bar(self) -> None:
-        self.post(self._close_bar)
+    def close_bar(self, n: int = 1) -> None:
+        self.post(lambda: self._close_bar(int(n)))
 
-    def bar_shape(self, rects: list, live: list, whole: bool, dpr: float) -> None:
+    def bar_shape(self, rects: list, live: list, whole: bool, dpr: float, n: int = 1) -> None:
         """The parts of the window its page draws on, in the page's pixels (``dpr`` of the screen's each); from any thread."""
-        self.post(lambda: self._bar_shape(list(rects), list(live), bool(whole), float(dpr or 1.0)))
+        self.post(lambda: self._bar_shape(list(rects), list(live), bool(whole), float(dpr or 1.0), int(n)))
 
-    def bar_through(self, on: bool) -> None:
+    def bar_through(self, on: bool, n: int = 1) -> None:
         """Clicks through the floating subtitles, or not; from any thread."""
-        self.post(lambda: self._bar_set_through(bool(on)))
+        self.post(lambda: self._bar_set_through(bool(on), int(n)))
 
-    def bar_to_monitor(self, x: float, y: float, dpr: float):
+    def bar_to_monitor(self, x: float, y: float, dpr: float, n: int = 1):
         """The window moved to the screen the point (the page's pixels) is on: where the point is there, or None."""
-        return self.call(lambda: self._bar_to_monitor(float(x), float(y), float(dpr or 1.0)))
+        return self.call(lambda: self._bar_to_monitor(float(x), float(y), float(dpr or 1.0), int(n)))
 
-    def _open_bar(self) -> None:
-        if self.quitting or self.ended or self.environment is None:
+    def _open_bar(self, n: int = 1) -> None:
+        if self.quitting or self.ended or self.environment is None or n not in self.bar_wins:
             return
-        view = self.bar_view
+        w = self.bar_wins[n]
+        view = w.view
         if view is not None and not view.closing and not view.gone:
             return
-        bar = self._bar()
-        view = View(self, f"{self.origin}/__sluka__/bar.html", hidden=False, kind="bar")
+        bar = self._bar(n)
+        view = View(self, f"{self.origin}/__sluka__/bar.html" + ("" if n == 1 else f"?bar={n}"), hidden=False, kind="bar")
+        view.bar_n = n
         try:
             self._make_bar_window(view, bar.state.get("monitor") if bar is not None else None)
         except OSError as err:
@@ -1529,16 +1575,20 @@ class Shell:
             if bar is not None:
                 bar.set_on(False)
             return
-        self.bar_view = view
+        w.view = view
         self.views.append(view)
         if bar is not None and bar.state.get("through"):
             # Clicks went through it when it was put away: they do again.
-            self._bar_set_through(True)
+            self._bar_set_through(True, n)
         self.start_view(view)
-        log.info("the floating subtitles are shown on the screen at %s", self.bar_screen)
+        if n == 1:
+            log.info("the floating subtitles are shown on the screen at %s", self.bar_screen)
+        else:
+            log.info("bar %d of the floating subtitles is shown on the screen at %s", n, w.screen)
 
-    def _close_bar(self) -> None:
-        view = self.bar_view
+    def _close_bar(self, n: int = 1) -> None:
+        w = self.bar_wins.get(n)
+        view = w.view if w is not None else None
         if view is not None and not view.closing:
             self.close_view(view)
 
@@ -1592,21 +1642,24 @@ class Shell:
         if not self._register_bar_class():
             raise OSError(f"Windows refused the floating subtitles' kind of window (error {api.last_error()})")
         screen = self._screen_of(saved)
-        hwnd = api.CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, BAR_CLASS_NAME, f"{APP_NAME} subtitles",
+        n = self._bar_n(view)
+        title = f"{APP_NAME} subtitles" if n == 1 else f"{APP_NAME} subtitles, bar {n}"
+        hwnd = api.CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, BAR_CLASS_NAME, title,
                                    WS_POPUP | WS_CLIPCHILDREN, *self._bar_frame(screen), None, None, self.hinstance, None)
         if not hwnd:
             raise OSError(f"Windows refused a window (error {api.last_error()})")
         view.hwnd = int(hwnd)
         self.by_hwnd[view.hwnd] = view
-        self.bar_screen = screen
-        self.bar_lets_through = False
-        self.bar_takes_pointer = True
+        w = self.bar_wins[n]
+        w.screen = screen
+        w.lets_through = False
+        w.takes_pointer = True
         # Nothing of it is seen, nor takes the pointer, until its page says what it draws.
         self._bar_region(view, [], [], False)
         self._see_through(view.hwnd)
         api.ShowWindow(view.hwnd, SW_SHOWNOACTIVATE)
         api.SetTimer(view.hwnd, TIMER_BAR, BAR_TICK_MS, None)
-        bar = self._bar()
+        bar = self._bar(n)
         if bar is not None:
             bar.remember_screen(list(screen))
 
@@ -1636,8 +1689,9 @@ class Shell:
         if hr is not None and int(hr) < 0:
             log.warning("the floating subtitles' window could not be made see-through (%s)", com.describe(int(hr)))
 
-    def _bar_shape(self, rects: list, live: list, whole: bool, dpr: float) -> None:
-        view = self.bar_view
+    def _bar_shape(self, rects: list, live: list, whole: bool, dpr: float, n: int = 1) -> None:
+        w = self.bar_wins.get(n)
+        view = w.view if w is not None else None
         if view is None or view.closing or view.gone or not view.hwnd:
             return
         self._bar_region(view, rects, live, whole, dpr)
@@ -1658,15 +1712,16 @@ class Shell:
     def _bar_region(self, view: View, rects: list, live: list, whole: bool, dpr: float = 1.0) -> None:
         """The window shaped to what its page draws: only there is it seen, and only there does it take the pointer."""
         api = self.api
-        self.bar_rects = self._pixels(rects, dpr)
-        self.bar_live = self._pixels(live, dpr)
-        self.bar_whole = whole
+        w = self.bar_wins[self._bar_n(view)]
+        w.rects = self._pixels(rects, dpr)
+        w.live = self._pixels(live, dpr)
+        w.whole = whole
         if whole:
             # Being moved: all of it, so that what is moved is never cut off on its way.
             api.SetWindowRgn(view.hwnd, None, 1)
             return
         region = api.CreateRectRgn(0, 0, 0, 0)
-        for left, top, right, bottom in self.bar_rects:
+        for left, top, right, bottom in w.rects:
             part = api.CreateRectRgn(left, top, right, bottom)
             api.CombineRgn(region, region, part, RGN_OR)
             api.DeleteObject(part)
@@ -1680,40 +1735,43 @@ class Shell:
         if changed != style:
             api.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, _as_long(changed))
 
-    def _bar_set_through(self, on: bool) -> None:
+    def _bar_set_through(self, on: bool, n: int = 1) -> None:
         """Clicks through the whole window (as a window with no shape would let them), but where the page says otherwise.
 
         A layered window marked transparent is passed over by the pointer.  How it is drawn is left as it was --
         no colour taken out, no alpha laid over it -- as GLFW does for the same; while the pointer is on a part
         that takes it anyway, or Ctrl is held on the bar, the mark comes off (_bar_watch).
         """
-        view = self.bar_view
+        w = self.bar_wins.get(n)
+        view = w.view if w is not None else None
         api = self.api
         if view is None or view.closing or not view.hwnd:
             return
-        self.bar_lets_through = on
+        w.lets_through = on
         layered = getattr(api, "SetLayeredWindowAttributes", None)
         if on and layered is not None:
             self._ex_style(view.hwnd, add=WS_EX_LAYERED | WS_EX_TRANSPARENT)
             layered(view.hwnd, 0, 0, 0)
-            self.bar_takes_pointer = False
+            w.takes_pointer = False
         else:
             self._ex_style(view.hwnd, remove=WS_EX_LAYERED | WS_EX_TRANSPARENT)
-            self.bar_takes_pointer = True
+            w.takes_pointer = True
             redraw = getattr(api, "RedrawWindow", None)
             if redraw is not None:
                 redraw(view.hwnd, None, None, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN)
-        api.SetTimer(view.hwnd, TIMER_BAR, BAR_WATCH_MS if self.bar_lets_through else BAR_TICK_MS, None)
-        log.info("clicks %s the floating subtitles", "go through" if self.bar_lets_through else "are taken by")
+        api.SetTimer(view.hwnd, TIMER_BAR, BAR_WATCH_MS if w.lets_through else BAR_TICK_MS, None)
+        log.info("clicks %s %s", "go through" if w.lets_through else "are taken by",
+                 "the floating subtitles" if n == 1 else f"bar {n} of the floating subtitles")
 
     def _bar_watch(self, view: View) -> None:
         api = self.api
+        w = self.bar_wins[self._bar_n(view)]
         now = time.monotonic()
-        if now - self._bar_topmost_at >= BAR_TOPMOST_SECONDS:
+        if now - w.topmost_at >= BAR_TOPMOST_SECONDS:
             # Over every other window, a game as large as the screen included, even one that came over it later.
-            self._bar_topmost_at = now
+            w.topmost_at = now
             api.SetWindowPos(view.hwnd, c_void_p(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER)
-        if not self.bar_lets_through:
+        if not w.lets_through:
             return
         where, keys = getattr(api, "GetCursorPos", None), getattr(api, "GetAsyncKeyState", None)
         if where is None:
@@ -1721,28 +1779,30 @@ class Shell:
         point = POINT()
         if not where(byref(point)):
             return
-        x, y = point.x - self.bar_screen[0], point.y - self.bar_screen[1]
+        x, y = point.x - w.screen[0], point.y - w.screen[1]
 
         def on(rects) -> bool:
             return any(left <= x < right and top <= y < bottom for left, top, right, bottom in rects)
 
         ctrl = keys is not None and bool(keys(VK_CONTROL) & 0x8000)
-        wanted = self.bar_whole or on(self.bar_live) or (ctrl and on(self.bar_rects))
-        if wanted != self.bar_takes_pointer:
-            self.bar_takes_pointer = wanted
+        wanted = w.whole or on(w.live) or (ctrl and on(w.rects))
+        if wanted != w.takes_pointer:
+            w.takes_pointer = wanted
             if wanted:
                 self._ex_style(view.hwnd, remove=WS_EX_TRANSPARENT)
             else:
                 self._ex_style(view.hwnd, add=WS_EX_TRANSPARENT)
 
     def _bar_place(self, view: View, screen) -> None:
-        self.bar_screen = tuple(int(v) for v in screen)
-        left, top, width, height = self._bar_frame(self.bar_screen)
+        n = self._bar_n(view)
+        w = self.bar_wins[n]
+        w.screen = tuple(int(v) for v in screen)
+        left, top, width, height = self._bar_frame(w.screen)
         self.api.SetWindowPos(view.hwnd, c_void_p(HWND_TOPMOST), left, top, width, height, SWP_NOACTIVATE | SWP_NOOWNERZORDER)
         self._fit(view)
-        bar = self._bar()
+        bar = self._bar(n)
         if bar is not None:
-            bar.remember_screen(list(self.bar_screen))
+            bar.remember_screen(list(w.screen))
 
     def _bar_cover_again(self, view: View) -> None:
         """Its screen changed size, or the window was told another DPI: it covers its screen again, as it is now."""
@@ -1753,24 +1813,25 @@ class Shell:
             screen = info.rcMonitor
             self._bar_place(view, (screen.left, screen.top, screen.right, screen.bottom))
 
-    def _bar_to_monitor(self, x: float, y: float, dpr: float):
-        view = self.bar_view
+    def _bar_to_monitor(self, x: float, y: float, dpr: float, n: int = 1):
+        w = self.bar_wins.get(n)
+        view = w.view if w is not None else None
         api = self.api
         from_point = getattr(api, "MonitorFromPoint", None)
         if view is None or view.closing or from_point is None or not all(math.isfinite(v) for v in (x, y, dpr)):
             return None
-        sx, sy = self.bar_screen[0] + int(round(x * dpr)), self.bar_screen[1] + int(round(y * dpr))
+        sx, sy = w.screen[0] + int(round(x * dpr)), w.screen[1] + int(round(y * dpr))
         monitor = from_point(POINT(sx, sy), MONITOR_DEFAULTTONULL)
         info = MONITORINFO()
         info.cbSize = ctypes.sizeof(MONITORINFO)
         if not monitor or not api.GetMonitorInfoW(monitor, byref(info)):
             return None
         screen = (info.rcMonitor.left, info.rcMonitor.top, info.rcMonitor.right, info.rcMonitor.bottom)
-        if screen == tuple(self.bar_screen):
+        if screen == tuple(w.screen):
             return None
         self._bar_place(view, screen)
         width, height = max(1, screen[2] - screen[0]), max(1, screen[3] - screen[1])
-        log.info("the floating subtitles were taken to the screen at %s", screen)
+        log.info("%s taken to the screen at %s", "the floating subtitles were" if n == 1 else f"bar {n} was", screen)
         return {"fx": (sx - screen[0]) / width, "fy": (sy - screen[1]) / height, "screen": list(screen)}
 
     def _bar_message(self, view: View, message: int, wparam: int, lparam: int):
@@ -1784,7 +1845,7 @@ class Shell:
             self._bar_cover_again(view)
             return 0
         if message == WM_CLOSE:
-            self._bar_off()
+            self._bar_off(self._bar_n(view))
             return 0
         return None
 
@@ -2190,6 +2251,14 @@ def run_app(config: Config, page: str = "", api=None, entry=None, runtime=None) 
             host.bar.shell = shell
         except Exception:
             log.exception("the floating subtitles could not be set up")
+    if host.bar:
+        # Bars 2 to 5: Bar 1's line in other languages you learn (bars.py).
+        try:
+            from .bars import Bars
+
+            host.bars = Bars(config, host, host.bar)
+        except Exception:
+            log.exception("the other floating subtitle bars could not be set up")
     if host.bar and getattr(config, "games_enabled", True):
         try:
             from .gametext import GameText
@@ -2228,6 +2297,8 @@ def run_app(config: Config, page: str = "", api=None, entry=None, runtime=None) 
         host.anki.start()
     if host.bar:
         host.bar.start()
+    if getattr(host, "bars", None):
+        host.bars.start()
     if host.games:
         try:
             host.games.start()

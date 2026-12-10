@@ -53,12 +53,33 @@ const panel = $('panel');
 /** What holds the card and the panel (.theme, as on a page Sluka's popup's own holder): a popup style is kept to it. */
 const popupRoot = $('popup');
 const toast = $('toast');
+/** Which bar this is, while there is more than one: Bar 1's mark is its origin's (the game's own line). */
+const mark = $('mark');
 const root = document.documentElement;
 
-/** The app's windows each have a button for the bar: they are told when it comes and goes. */
+/**
+ * Which bar this page is (0.22.0, bars.py): 1, the game's own line; 2 to 5, Bar 1's line in another language you
+ * learn.  Each asks the app at an address of its own (bar/..., bar2/...).
+ */
+const BAR_N = (() => {
+  const n = Number(new URLSearchParams(location.search).get('bar') || 1);
+  return Number.isInteger(n) && n >= 2 && n <= 5 ? n : 1;
+})();
+const BAR = BAR_N === 1 ? 'bar' : `bar${BAR_N}`;
+
+if (BAR_N !== 1) {
+  // Bars 2 to 5 come and go with Bar 1 and how many bars there are (the side panel's ⋯): none is closed alone.
+  const close = tools.querySelector('[data-act="close"]');
+  if (close) {
+    close.previousElementSibling?.classList.contains('sep') && close.previousElementSibling.remove();
+    close.remove();
+  }
+}
+
+/** The app's windows each have a button for the bar: they are told when it comes and goes (Bar 1's). */
 let channel = null;
 try {
-  channel = new BroadcastChannel('sluka-desktop-bar');
+  if (BAR_N === 1) channel = new BroadcastChannel('sluka-desktop-bar');
 } catch {
   /* the buttons ask for themselves */
 }
@@ -151,7 +172,7 @@ function byteIndex(text) {
 /** Something said to Sluka's engine, as a player says it. */
 async function send(msg) {
   try {
-    const answer = await api('bar/say', { msg });
+    const answer = await api(`${BAR}/say`, { msg });
     if (answer && answer.engine === false && app.engine) {
       // Sluka's engine is not running in this app (Sluka Desktop's log says why): lines are shown as they come.
       app.engine = false;
@@ -363,7 +384,7 @@ function save(now = false) {
   clearTimeout(saveTimer);
   const go = () => {
     const kept = { x: state.x, y: state.y, width: state.width, scale: state.scale, lock: state.lock, through: state.through };
-    api('bar/state', { state: kept }).catch(() => {});
+    api(`${BAR}/state`, { state: kept }).catch(() => {});
   };
   if (now) go();
   else saveTimer = setTimeout(go, 200);
@@ -378,9 +399,9 @@ function renderLine() {
   if (!text.trim()) {
     cc.classList.add('idle');
     cc.append('Sluka');
-    cc.append(el('span', 'hint', app.engine
-      ? 'Floating subtitles: lines sent here are read with Sluka'
-      : 'Floating subtitles: Sluka’s engine is off, so lines are shown plain'));
+    cc.append(el('span', 'hint', !app.engine ? 'Floating subtitles: Sluka’s engine is off, so lines are shown plain'
+      : BAR_N === 1 ? 'Floating subtitles: lines sent here are read with Sluka'
+        : `Bar ${BAR_N}: Bar 1’s line, in the language set under its tab in Game text`));
     return;
   }
   cc.classList.remove('idle');
@@ -1713,6 +1734,7 @@ function fromApp(m) {
   }
   if (m.t === 'state') {
     const s = m.state || {};
+    markAs(s);
     for (const k of ['x', 'y', 'width', 'scale']) if (Number.isFinite(s[k])) state[k] = s[k];
     for (const k of ['lock', 'through']) if (typeof s[k] === 'boolean') state[k] = s[k];
     state.scale = clamp(state.scale || 1, SCALE_MIN, SCALE_MAX);
@@ -1727,6 +1749,7 @@ function fromApp(m) {
   } else if (m.t === 'set') {
     // Set from the app's side (its window menu): taken as it is.
     const s = m.state || {};
+    markAs(s);
     for (const k of ['lock', 'through']) if (typeof s[k] === 'boolean') state[k] = s[k];
     dress();
     layout();
@@ -1764,6 +1787,19 @@ function union(rects, margin) {
  * it when clicks are let through (the button that takes them back, an open
  * panel); `all` is the whole window, while the bar is being moved.
  */
+/** The bar's mark: its number, while there is more than one bar; Bar 1's, the origin's. */
+function markAs(s) {
+  if (!mark || !Number.isFinite(s.count)) return;
+  const many = s.count > 1;
+  if (mark.hidden === !many) return;
+  mark.hidden = !many;
+  mark.textContent = String(BAR_N);
+  mark.classList.toggle('origin', BAR_N === 1);
+  mark.title = BAR_N === 1 ? 'Bar 1: the game’s own line (its karaoke, its card’s sound)' : `Bar ${BAR_N}: Bar 1’s line in another language you learn`;
+  layout();
+  report(true);
+}
+
 function report(force = false) {
   if (!placed) return;
   reportForced = reportForced || force;
@@ -1809,6 +1845,7 @@ function tellShape(force) {
     }
     if (state.through) take(badge, [2, 2, 2, 2], live);
     take(document.getElementById('padMode'), [3, 3, 3, 3]);
+    take(mark, [3, 3, 3, 3]);
   }
   // Room for the shadows round them, which reaches the line: the pointer can go from one to the other.
   take(card, [22, 12, 22, 32]);
@@ -1820,7 +1857,7 @@ function tellShape(force) {
   const said = JSON.stringify(shape);
   if (!force && said === lastShape) return;
   lastShape = said;
-  api('bar/shape', shape).catch(() => {
+  api(`${BAR}/shape`, shape).catch(() => {
     lastShape = '';
   });
 }
@@ -1933,7 +1970,7 @@ async function endDrag(e) {
     if (cx < 0 || cx > innerWidth || mid < 0 || mid > innerHeight) {
       // Taken off this screen: the window goes to the one it was taken to, and the bar with it.
       try {
-        const moved = await api('bar/monitor', { x: cx, y: by, dpr: window.devicePixelRatio || 1 });
+        const moved = await api(`${BAR}/monitor`, { x: cx, y: by, dpr: window.devicePixelRatio || 1 });
         if (moved && moved.ok && Number.isFinite(moved.fx) && Number.isFinite(moved.fy)) {
           state.x = moved.fx;
           state.y = moved.fy;
@@ -2065,7 +2102,7 @@ async function listen() {
   let failures = 0;
   for (;;) {
     try {
-      const got = await api('bar/poll', { fresh });
+      const got = await api(`${BAR}/poll`, { fresh });
       fresh = false;
       failures = 0;
       // Another copy of this page has taken over.

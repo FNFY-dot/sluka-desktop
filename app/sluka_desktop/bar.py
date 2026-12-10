@@ -18,6 +18,12 @@ This side keeps what the page and the engine say to each other moving, the
 lines given to the bar until its page takes them, and the bar's place, size
 and settings between starts (data/bar.json).  The window itself is the
 shell's (winshell.py, kind "bar").
+
+There may be up to five bars (0.22.0, bars.py): Bar 1 is the one described
+here, the game's own line; Bars 2 to 5 are each one more of this class
+(``index``), a player of the engine's of its own ("bar2" ...), its own
+window, place and size (data/bar-2.json ...), showing Bar 1's line put into
+another language you learn.  Bar 1 is as it always was.
 """
 
 from __future__ import annotations
@@ -46,15 +52,20 @@ BODY_MOST = 256 * 1024
 STATE_KEYS = {
     "on": bool, "x": float, "y": float, "width": float, "scale": float, "lock": bool, "through": bool, "monitor": list,
 }
+#: The calls an extra bar's page makes (Bars 2 to 5): no text from other programs, no on and off of its own.
+EXTRA_CALLS = ("status", "poll", "say", "state", "shape", "monitor")
 
 
 class BarPlayer:
-    """The bar, as the engine that answers mpv's script sees it: one more player, named "bar"."""
+    """The bar, as the engine that answers mpv's script sees it: one more player, named "bar" (Bars 2 to 5:
+    "bar2" ... "bar5")."""
 
     key = "bar"
 
     def __init__(self, bar: "Bar"):
         self.bar = bar
+        if getattr(bar, "index", 1) != 1:
+            self.key = f"bar{bar.index}"
         self.alive = True
         self.said_hello = False
         self.pid = 0
@@ -71,11 +82,19 @@ class BarPlayer:
 
 
 class Bar:
-    def __init__(self, config, host):
+    def __init__(self, config, host, index: int = 1):
         self.config = config
         self.host = host
-        self.file = Path(config.data_dir) / "bar.json"
+        #: Which bar: 1, the game's own line; 2 to 5, Bar 1's line in another language (bars.py).
+        self.index = int(index)
+        self.file = Path(config.data_dir) / ("bar.json" if self.index == 1 else f"bar-{self.index}.json")
         self.state = self._load()
+        #: (bars.py) Bar 1's line, for Bars 2 to 5: called with (text, lang, heard) as each line comes.
+        self.mirror = None
+        #: (bars.py) How many bars there are, for each page's mark: 1 where there are no others.
+        self.count_of = lambda: 1
+        #: (bars.py) Bar 1 put on or off: Bars 2 to 5 with it.
+        self.on_changed = None
         #: The window's side (winshell.Shell): open_bar, close_bar, bar_shape, bar_through, bar_to_monitor.  Set by the app.
         self.shell = None
         self.player: BarPlayer | None = None
@@ -186,9 +205,17 @@ class Bar:
             log.info("the floating subtitles are %s", "on" if on else "off")
         shell = self.shell
         if shell is not None:
-            (shell.open_bar if on else shell.close_bar)()
+            if self.index == 1:
+                (shell.open_bar if on else shell.close_bar)()
+            else:
+                (shell.open_bar if on else shell.close_bar)(self.index)
         if not on:
             self.page_gone()
+        if self.on_changed is not None:
+            try:
+                self.on_changed(on)
+            except Exception:
+                log.exception("the other bars could not follow the floating subtitles")
         return on
 
     def set_through(self, on: bool) -> bool:
@@ -200,7 +227,7 @@ class Bar:
             self._save_soon()
             shell = self.shell
             if shell is not None:
-                shell.bar_through(on)
+                shell.bar_through(on) if self.index == 1 else shell.bar_through(on, self.index)
             self.to_page({"t": "set", "state": {"through": on}})
         return on
 
@@ -298,6 +325,12 @@ class Bar:
             self._last_text = text
             self._last_lang = message.get("lang")
         self.to_page(message)
+        if self.mirror is not None:
+            # Bars 2 to 5: the same line, each into its own language (bars.py, on threads of its own).
+            try:
+                self.mirror(text, message.get("lang"), heard)
+            except Exception:
+                log.exception("the other bars could not be given the line")
         return {"ok": True, "on": self.on, "shown": self.on and self.page_alive()}
 
     def set_pad_mode(self, on: bool | None) -> None:
@@ -341,6 +374,9 @@ class Bar:
         site = str(req.headers.get("sec-fetch-site", "") or "").lower()
         if site and site not in ("same-origin", "none"):
             respond(error_response(403, "forbidden"))
+            return
+        if self.index != 1 and name not in EXTRA_CALLS:
+            respond(error_response(404, "no such call for this bar"))
             return
         if req.method == "GET":
             if name not in self.BY_ADDRESS:
@@ -410,7 +446,7 @@ class Bar:
             for _deadline, old in waiting:
                 old(json_response({"msgs": [], "superseded": True}))
             self.page_gone()
-            first = [{"t": "state", "state": dict(self.state), "engine": self._engine() is not None}]
+            first = [{"t": "state", "state": self._page_state(), "engine": self._engine() is not None}]
             if self.pad_mode is not None:
                 first.append({"t": "padmode", "on": bool(self.pad_mode), "quiet": True})
             if last:
@@ -428,6 +464,25 @@ class Bar:
                 self._waiting.append((time.monotonic() + POLL_SECONDS, respond))
                 return
         respond(json_response({"msgs": items}))
+
+    def _page_state(self) -> dict:
+        """The state its page is given: its own, with which bar it is and how many there are (for its mark)."""
+        with self._lock:
+            state = dict(self.state)
+        state["n"] = self.index
+        try:
+            state["count"] = int(self.count_of())
+        except Exception:
+            state["count"] = 1
+        return state
+
+    def tell_count(self) -> None:
+        """How many bars there are changed: its page's mark says so."""
+        try:
+            count = int(self.count_of())
+        except Exception:
+            count = 1
+        self.to_page({"t": "set", "state": {"n": self.index, "count": count}})
 
     def _say(self, args: dict):
         """What the bar's page says to the engine (hello, line, lookup, grade), passed on as a player's."""
@@ -454,7 +509,10 @@ class Bar:
             self._save_soon()
             shell = self.shell
             if shell is not None and after.get("through") != before.get("through"):
-                shell.bar_through(bool(after.get("through")))
+                if self.index == 1:
+                    shell.bar_through(bool(after.get("through")))
+                else:
+                    shell.bar_through(bool(after.get("through")), self.index)
         return json_response({"ok": True, "state": after})
 
     @staticmethod
@@ -484,7 +542,11 @@ class Bar:
             dpr = 1.0
         shell = self.shell
         if shell is not None:
-            shell.bar_shape(self._rects(args.get("rects")), self._rects(args.get("live")), bool(args.get("all")), dpr)
+            rects, live, whole = self._rects(args.get("rects")), self._rects(args.get("live")), bool(args.get("all"))
+            if self.index == 1:
+                shell.bar_shape(rects, live, whole, dpr)
+            else:
+                shell.bar_shape(rects, live, whole, dpr, self.index)
         return json_response({"ok": True})
 
     def _monitor(self, args: dict):
@@ -496,7 +558,7 @@ class Bar:
             x, y, dpr = float(args.get("x")), float(args.get("y")), float(args.get("dpr") or 1.0)
         except (TypeError, ValueError):
             return error_response(400, "no point")
-        moved = shell.bar_to_monitor(x, y, dpr)
+        moved = shell.bar_to_monitor(x, y, dpr) if self.index == 1 else shell.bar_to_monitor(x, y, dpr, self.index)
         if not isinstance(moved, dict):
             return json_response({"ok": False})
         return json_response({"ok": True, "fx": moved.get("fx"), "fy": moved.get("fy")})

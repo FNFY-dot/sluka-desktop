@@ -55,7 +55,7 @@ import socket
 import threading
 import time
 
-VERSION = "0.21.1"
+VERSION = "0.22.0"
 PROTOCOL = 1
 PREFIX = "sluka:"
 

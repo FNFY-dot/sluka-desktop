@@ -229,10 +229,42 @@
     { pid: 77, title: 'Admin game', exe: 'admingame.exe', path: 'C:\\Games\\Admin\\admingame.exe', bits: 64, known: false, current: false },
   ];
 
+  // Bars 2 to 5 (0.22.0, bars.py): as the app tells them -- ?bars=no where it can show only one, ?bars=3 three.
+  const BARS = {
+    count: Number(query.get('bars')) || 1, most: query.get('bars') === 'no' ? 1 : 5,
+    bars: [2, 3, 4, 5].map((n) => ({ n, lang: n === 2 ? 'es' : '', translator: 'google', on: false, last: {} })),
+    langs: [{ id: 'ja', name: 'Japanese', sluka: true }, { id: 'es', name: 'Spanish', sluka: false }, { id: 'fr', name: 'French', sluka: false }],
+    keys: { deepl: false, deepl_end: '', microsoft: false, microsoft_end: '', microsoft_region: '' },
+  };
+  const barsState = () => ({ ...JSON.parse(JSON.stringify(BARS)), shown: BARS.most > 1 ? BARS.count : 1, on: barOn });
+  globalThis.__bars = BARS;
+
   globalThis.__slukaShim = {
     api: async (name, body = {}) => {
       __calls.push([name, JSON.parse(JSON.stringify(body))]);
       switch (name) {
+        case 'bars/state':
+          if (query.get('bars') === 'none') throw new Error('404');
+          return barsState();
+        case 'bars/count':
+          BARS.count = Math.max(1, Math.min(5, body.count));
+          return barsState();
+        case 'bars/set': {
+          const bar = BARS.bars.find((b) => b.n === body.n);
+          if (body.lang !== undefined) bar.lang = body.lang;
+          if (body.translator !== undefined) bar.translator = body.translator;
+          return { ok: true, ...barsState() };
+        }
+        case 'bars/keys': {
+          for (const k of ['deepl', 'microsoft']) {
+            if (body[k] === undefined) continue;
+            if (body[k] && body[k].length < 8) return { ok: false, error: `That does not look like a ${k === 'deepl' ? 'DeepL' : 'Microsoft Translator'} key.`, ...barsState() };
+            BARS.keys[k] = !!body[k];
+            BARS.keys[`${k}_end`] = body[k] ? body[k].slice(-4) : '';
+          }
+          if (body.microsoft_region !== undefined) BARS.keys.microsoft_region = body.microsoft_region;
+          return { ok: true, ...barsState() };
+        }
         case 'bar/status':
           return { on: barOn };
         case 'bar/toggle':
