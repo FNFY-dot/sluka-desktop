@@ -1976,6 +1976,18 @@
   }
 
   /*
+   * Your page style (Sluka 0.7.7 on) where Sluka leaves it out: in Settings when its switch is on, and on the book,
+   * video and audio pages' shelves (deskpage.js; the switches under Settings → Appearance → Desktop themes).  In the
+   * app's own windows only.
+   */
+  if (!REMOTE && BOOT.bar && isTop && me.role === 'tab' && /^\/(dashboard|books|videos|audio)\//.test(location.pathname)) {
+    const pageStyle = document.createElement('script');
+    pageStyle.src = `${BASE}__sluka__/deskpage.js`;
+    pageStyle.async = true;
+    (document.head || document.documentElement).append(pageStyle);
+  }
+
+  /*
    * Settings → Dictionary → Your own dictionaries: a dictionary in a kind of file Sluka does not read itself made
    * into a Yomitan dictionary by the app first (owndicts.js, dictfiles.py).  Only in the dashboard, in the app.
    */

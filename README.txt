@@ -44,6 +44,9 @@ New in 0.23.0 -- the custom themes update:
   look -- the app's "mpv and the bar" tab lists what Sluka's "With
   SlukaCC on" layout may do, and goes by the button names of the
   controller kind chosen there.  Desktop themes sits after Page style.
+- Your page style (Sluka 0.7.7's Page style) where Sluka leaves it out:
+  on the book, video and audio pages' shelves, and -- if you switch it
+  on -- in Settings too.  Two switches under Desktop themes.  (7d.)
 
 New in 0.22.0:
 
@@ -1540,6 +1543,31 @@ Restart Anki once after updating Sluka Desktop: the add-on carries the
 two scripts that play it.
 
 
+
+7d. Your page style on more of Sluka's pages
+--------------------------------------------
+
+Sluka 0.7.7 has page styles (Settings -> Appearance -> Page style): a
+CSS file for its main page.  Sluka keeps Settings in its own look while
+one is on -- on purpose, so that a style that went wrong can never hide
+what takes it off -- and puts none on its book, video and audio pages.
+In the app, two switches under Settings -> Appearance -> Desktop themes,
+"Your page style in Sluka Desktop", put it there too:
+
+- In Settings too (off as it comes).  Even then, Sluka's Page style card
+  and the Desktop themes card cannot be hidden by a style: they stay
+  shown and clickable.  Hold Shift while you open Settings, and it is
+  plain for that visit.
+- On the book, video and audio pages (on as it comes): Read a book,
+  Watch a video and Listen to audio, their shelves and their start.  A
+  book you read stays as Book style has it; a film or song playing as it
+  is.
+
+Sluka's own copy of your style is used, cleaned as Sluka cleans it;
+nothing of Sluka's changes, and the extension in a browser is as it was.
+Sluka Bars (sluka-bars-page.css) has a look of its own for Settings and
+for those pages.
+
 8. Settings
 -----------
 
@@ -1732,7 +1760,12 @@ Tested on Linux, with the same code that runs on Windows:
   saved apart, the buttons named as Sluka's controller kind names them
   (its notes, "Micro", not taken along), Sluka's reset and note for its
   own layouts away while the app's is shown; Desktop themes after Page
-  style.
+  style.  Your page style elsewhere: Settings plain as it comes, styled
+  with its switch on, Sluka's Page style card and Desktop themes shown
+  and clickable under a style that hides them, Shift and Settings plain
+  in the same window, the rest of the dashboard as Sluka has it; the
+  book page's shelf styled as it comes, not while a book is open, off
+  with its switch.
 
 - Sluka 0.7.4 and 0.7.6, each: every part of the extension the app
   borrows found in both; Anki cards with their audio clip (0.7.6: in the

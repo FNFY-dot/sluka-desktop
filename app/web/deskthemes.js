@@ -7,6 +7,9 @@
  *
  * A card of the app's own, under Sluka's Popup style, in Sluka's own look (its .card, .field, .row and .note); Sluka's
  * own cards are not changed.  Nothing of a pack is in the app until one is chosen here.
+ *
+ * And (Sluka 0.7.7 on, which has page styles) two switches for your page style where Sluka leaves it out: in Settings
+ * (off as it comes), and on the book, video and audio pages (on).  deskpage.js does what they say.
  */
 (() => {
   'use strict';
@@ -27,6 +30,59 @@
     for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) node.append(child);
     return node;
   };
+
+  const PAGE_KEY = 'slukaDesktopPageStyle';
+  const PAGE_DEFAULTS = { settings: false, libraries: true };
+
+  /** The two switches for your page style: in Sluka's own switch markup (label.field.toggle). */
+  function pageSwitches() {
+    const field = el('div', { class: 'desk-page-style', 'data-find-key': 'deskPageStyle' },
+      el('span', { class: 'label', id: 'deskPageLabel', text: 'Your page style in Sluka Desktop' }));
+    const rows = [
+      ['settings', 'deskPageSettings', 'In Settings too',
+        'Sluka keeps Settings plain while a page style is on. On, it has your page style here too; the Page style card '
+          + 'above and this one always stay readable, and opening Settings with Shift held shows it plain.'],
+      ['libraries', 'deskPageLibraries', 'On the book, video and audio pages',
+        'Read a book, Watch a video and Listen to audio: their shelves in your page style. A book you read stays as '
+          + 'Book style has it, and a film or song playing as it is.'],
+    ];
+    const inputs = {};
+    for (const [key, id, title, hint] of rows) {
+      const box = el('input', { type: 'checkbox', id });
+      inputs[key] = box;
+      box.addEventListener('change', async () => {
+        let now = { ...PAGE_DEFAULTS };
+        try {
+          now = { ...now, ...((await chrome.storage.local.get(PAGE_KEY))[PAGE_KEY] || {}) };
+        } catch { /* as it comes */ }
+        now[key] = box.checked;
+        try {
+          await chrome.storage.local.set({ [PAGE_KEY]: now });
+        } catch { /* kept for this window */ }
+      });
+      field.append(el('label', { class: 'field toggle', for: id }, box,
+        el('span', {}, el('strong', { text: title }), el('em', { class: 'hint-short', text: hint }))));
+    }
+    // What is chosen, shown: read again when it changes and each time Settings opens (read at once, the storage may
+    // not be ready yet, and the switches would show what comes as chosen instead).
+    let tries = 0;
+    const show = async () => {
+      let got = null;
+      try {
+        got = (await chrome.storage.local.get(PAGE_KEY))[PAGE_KEY] || {};
+      } catch {
+        if (tries++ < 20) setTimeout(show, 250);
+      }
+      const now = { ...PAGE_DEFAULTS, ...(got || {}) };
+      for (const [key, box] of Object.entries(inputs)) if (document.activeElement !== box) box.checked = !!now[key];
+    };
+    show();
+    setTimeout(show, 600);
+    setTimeout(show, 2500);
+    addEventListener('hashchange', () => { if (/^#settings/i.test(location.hash)) show(); });
+    chrome.storage?.onChanged?.addListener?.((changes, area) => { if (area === 'local' && changes[PAGE_KEY]) show(); });
+    return field;
+  }
 
   let state = { on: false };
   let note = '';
@@ -110,7 +166,7 @@
     body = el('div', { class: 'field', 'data-find-key': 'deskTheme' });
     card = el('div', {
       class: 'card', id: 'desktopThemesCard', 'data-index-title': 'Desktop themes', 'data-find-title': 'Desktop themes',
-      'data-find': 'desktop themes theme pack sluka theme studio character visual novel animations floating subtitles sluka vision games panel',
+      'data-find': 'desktop themes theme pack sluka theme studio character visual novel animations floating subtitles sluka vision games panel page style settings books videos audio',
     },
     el('h2', { text: 'Desktop themes' }),
     el('p', { class: 'muted', text: 'Sluka Desktop’s own: a theme for the word panels over games — the floating subtitles’ '
@@ -118,7 +174,9 @@
       + 'folder in out/packs, or that folder zipped). It is copied into Sluka Desktop’s data and is on only while you keep '
       + 'it; while it is on, it is those panels’ theme, in place of the popup style above. A pack’s own scripts are never '
       + 'run: Sluka Desktop plays her animations itself.' }),
-    body);
+    body,
+    // (only where Sluka has page styles: 0.7.7 on)
+    page ? pageSwitches() : null);
     after.after(card);
     draw();
     load();
