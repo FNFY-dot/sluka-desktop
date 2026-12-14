@@ -793,7 +793,8 @@ def test_more_than_one_bar_each_with_its_mark(browser, site):
     assert mark3.inner_text() == "3" and "origin" not in mark3.get_attribute("class")
     assert third.locator("[data-act='close']").count() == 0
     asked = {n.split("/")[0] for n, _ in third.evaluate("() => globalThis.__calls")}
-    assert asked == {"bar3"}
+    # (and the theme pack's state, which is every page's: 0.23.0)
+    assert asked == {"bar3", "theme"}
     # Its mark is in the window's shape: never cut off.
     box = mark3.bounding_box()
     shape = third.evaluate("() => globalThis.__shapes.at(-1)")

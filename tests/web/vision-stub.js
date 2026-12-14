@@ -141,6 +141,9 @@
           (globalThis.__opened ||= []).push(m.url);
         } else if (m.t === 'translate') {
           setTimeout(() => engine({ t: 'translation', id: m.id, tok: m.tok, ok: true, text: 'trouble', alternatives: [{ pos: 'noun', terms: ['bother', 'nuisance'] }] }), 200);
+        } else if (m.t === 'today') {
+          // Today's numbers (0.23.0: a theme pack's talk display asks)
+          engine({ t: 'today', id: m.id, read: 1240, learned: 18, cards: 65 });
         } else if (m.t === 'grade') {
           status.set(m.key, m.status);
           engine({ t: 'status', key: m.key, st: m.status, label: look.text.labels[m.status], graded: true });
@@ -152,6 +155,8 @@
       globalThis.__shapes.push(body);
       return { ok: true };
     }
+    // A theme pack put in (0.23.0): where a test sets one before the page starts.
+    if (name === 'theme/state') return globalThis.__themeState || { on: false };
     return { ok: true };
   }
 

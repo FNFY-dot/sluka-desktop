@@ -1920,6 +1920,21 @@ const turnedAway = new Set();
 // ------------------------------------------------------------ the app's own questions
 
 /**
+ * Today's numbers in the player's language, as Sluka's day records have them (dashboard/stats-data.js dayMap, its
+ * day by lib/stats.js localDayKey): words read, words that became known, Anki reviews.  For a theme pack's talk
+ * display ({read}, {learned}, {cards} in her answers).  Read only.
+ */
+async function todayFor(player, m) {
+  const L = await language(player.line?.lang || player.lang || pickLanguage(player));
+  const [D, Sd] = await Promise.all([import('/dashboard/stats-data.js'), import('/lib/stats.js')]);
+  D.invalidate?.();
+  const map = (await D.dayMap(L.id)) || {};
+  const day = map[Sd.localDayKey()] || {};
+  await send(player, { t: 'today', id: m.id, read: Number(day.read) || 0, learned: Math.max(0, Number(day.known) || 0),
+    cards: Number(day.anki) || 0 });
+}
+
+/**
  * Sluka social's numbers (the app's social.py): every language you learn, as Progress counts it -- its days, every
  * device's put together with what was added by hand (dashboard/stats-data.js dayMap), the words you know
  * (lib/store.js readCounts), and the time spent on it, listening, reading and Anki (lib/total-time.js).  Read only:
@@ -2113,6 +2128,11 @@ async function handle({ player: key, msg }) {
     send(player, { t: 'xlated', id: msg.id, ok: false, text: '', error: String(err?.message || err) }).catch(() => {});
   });
   else if (msg.t === 'look') await lookUp(player, msg);
+  // Today's numbers, for a theme pack's talk display (theme-talk.js): not waited for.
+  else if (msg.t === 'today') todayFor(player, msg).catch((err) => {
+    report(err);
+    send(player, { t: 'today', id: msg.id }).catch(() => {});
+  });
   // Not waited for: the next question is not kept back while a voice is fetched, or the AI answers.
   else if (msg.t === 'speak') speakWord(player, msg).catch(report);
   else if (msg.t === 'ask') askAi(player, msg).catch(report);

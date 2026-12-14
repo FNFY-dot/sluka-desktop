@@ -59,7 +59,7 @@ LOG_LINES_MOST = 200
 #: A line longer than this is not a message.
 LINE_MOST = 32 * 1024 * 1024
 #: What a page in Anki may ask of the host.
-REMOTE_CALLS = ("storage", "log", "moment")
+REMOTE_CALLS = ("storage", "log", "moment", "theme")
 #: What a page in Anki may say happened (Sluka social's secret milestones; the app's clock judges the hours).
 ANKI_MOMENTS = ("anki-lookup", "learn")
 #: Anki as a Flatpak: the one folder of its sandbox this app sees too.
@@ -415,12 +415,19 @@ class AnkiBridge:
             log.log(level, "%s", text)
 
     def _call(self, link: Link, m: dict) -> None:
-        """One question a page in Anki asks of the host: only the store, the log, and a moment (Sluka social's secret milestones)."""
+        """One question a page in Anki asks of the host: only the store, the log, a moment (Sluka social's secret milestones),
+        and the theme pack put in."""
         name = str(m.get("name") or "")
         reply = {"t": "reply", "to": str(m.get("client") or ""), "id": m.get("id")}
         body = m.get("body")
         if name not in REMOTE_CALLS or not isinstance(body, dict):
             link.send({**reply, "ok": False, "error": f"{name or 'that'} is not for a page outside the app"})
+            return
+        if name == "theme":
+            # The theme pack put in (themes.py, 0.23.0): its files at the app's own address, which the page reads them from.
+            themes = getattr(self.host, "themes", None)
+            state = themes.state_for(str(getattr(self.host, "served_at", "") or "")) if themes is not None else {"on": False}
+            link.send({**reply, "ok": True, "data": state})
             return
         if name == "moment":
             social = getattr(self.host, "social", None)

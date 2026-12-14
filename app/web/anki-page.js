@@ -172,6 +172,7 @@
         out({ t: 'log', level: 'info', client, text: `Sluka's page script is in Anki's review screen (${engine})` });
         readEveryCard();
         learnKeys();
+        themePack();
         // What stops it later in its start is still worth a line.
         setTimeout(() => {
           listening = false;
@@ -265,6 +266,88 @@
       });
       if (answer && answer.can) return;
     }
+  }
+
+  /**
+   * A theme pack (0.23.0: Settings → Appearance → Desktop themes, the app's themes.py) on Sluka's own popup here, as on
+   * the word panels over games: its CSS in the popup's shadow root after Sluka's own sheets (and in place of your
+   * popup style while it is on: a pack is a whole theme), her figure and her animations, her talk display -- the
+   * app's own code for them (theme-pack.js, theme-talk.js, from the add-on's folder), the pack's pictures and voices
+   * from the app.  Asked again every few seconds, so a pack put in or taken away shows on the next card.
+   */
+  let popRoot = null;
+  async function themePack() {
+    let mod;
+    try {
+      mod = await import(`${root}web/theme-pack.js`);
+    } catch (err) {
+      out({ t: 'log', level: 'warning', client, text: `A theme pack cannot be shown in Anki: ${err && err.message ? err.message : err}` });
+      return;
+    }
+    const userSheet = () => {
+      // Sluka's own sheet for your popup style: the last of its sheets in the popup's root.
+      const sheets = popRoot ? [...popRoot.children].filter((s) => s.tagName === 'STYLE' && s.id !== 'pack-style') : [];
+      return sheets.length >= 4 ? sheets[sheets.length - 1] : null;
+    };
+    let origin = '';
+    let shownOn = false;
+    const pack = new mod.ThemePack({
+      api: async () => {
+        const state = await remote.call('theme', {});
+        if (state && typeof state.origin === 'string') origin = state.origin;
+        pack.origin = origin;
+        return state;
+      },
+      elements: () => {
+        const panel = popRoot && popRoot.querySelector('.panel');
+        return panel ? [panel] : [];
+      },
+      sheetIn: () => popRoot,
+      scope: (css) => css,
+      onChange: (on) => {
+        // (said in the app's log, so a pack that does not show here can be told from one that is not asked for)
+        if (on !== shownOn) {
+          shownOn = on;
+          out({ t: 'log', level: 'info', client, text: on ? `Theme pack on Sluka's popup in Anki: ${pack.state.name || '?'}` : 'Theme pack off in Anki' });
+        }
+        const own = userSheet();
+        if (own) {
+          if (on) own.media = 'not all';
+          else own.removeAttribute('media');
+        }
+      },
+      today: async () => {
+        // Today's numbers in the language read, as Sluka's Progress counts them (read only).
+        const reader = window.__slukaBoot && window.__slukaBoot.mod;
+        const lang = reader && typeof reader.activeLanguage === 'function' ? reader.activeLanguage() : null;
+        const id = typeof lang === 'string' ? lang : lang && lang.id;
+        if (!id) return {};
+        const [D, S] = await Promise.all([import(`${remote.base}dashboard/stats-data.js`), import(`${remote.base}lib/stats.js`)]);
+        D.invalidate?.();
+        const day = ((await D.dayMap(id)) || {})[S.localDayKey()] || {};
+        return { read: Number(day.read) || 0, learned: Math.max(0, Number(day.known) || 0), cards: Number(day.anki) || 0 };
+      },
+    });
+    const find = () => {
+      for (const node of document.querySelectorAll('body *')) {
+        if (node.shadowRoot && node.shadowRoot.querySelector('.panel')) return node.shadowRoot;
+      }
+      return null;
+    };
+    let beat = 0;
+    const look = () => {
+      if (!popRoot || !popRoot.host || !popRoot.host.isConnected) {
+        const found = find();
+        if (found && found !== popRoot) {
+          popRoot = found;
+          pack.attach();
+          pack.onChange(pack.active);
+        }
+      }
+      if (up && beat++ % 8 === 0) pack.refresh();
+    };
+    look();
+    setInterval(look, 500);
   }
 
   /** The page says it is here, so that the app can tell it how to start; said again whenever the app turns up. */

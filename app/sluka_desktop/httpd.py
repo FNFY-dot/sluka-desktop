@@ -152,6 +152,8 @@ class Server(ThreadingHTTPServer):
         self.host = host
         port = self.server_address[1]
         self.origin = f"http://127.0.0.1:{port}"
+        # (the host's own address, for what it tells a page that is not its own: Anki's review screen, themes.py)
+        host.served_at = self.origin
         self.allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
         self._writing = 0
         self._written = threading.Condition()

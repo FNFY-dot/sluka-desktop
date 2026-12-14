@@ -10,6 +10,10 @@
  *
  * Sluka's own tab is not changed: its rows stay its own, hidden while the app's layout is shown, and theirs come
  * back as soon as one of Sluka's layouts is picked.
+ *
+ * Sluka 0.7.7 on: its rows choose an action in a picker of their own (no list to copy), so the app's rows list what
+ * Sluka's "With SlukaCC on" layout may do, from Sluka's own modules, in its words; and Sluka names the buttons itself
+ * (Settings → Game controller → Controller), so the app's "Button names" step back and its rows go by Sluka's names.
  */
 (() => {
   'use strict';
@@ -29,7 +33,34 @@
     if (!rows || !layouts || !holdTabs || !status || !chrome?.storage?.local) return;
 
     let stored = (await chrome.storage.local.get(L.STORE_KEY))[L.STORE_KEY] || {};
-    const names = () => L.NAME_SETS[L.namesOf(stored)];
+    // (Sluka 0.7.7 on names the buttons as the controller kind chosen in its settings: those names, read off its rows)
+    const slukaNames = !!document.querySelector('input[name="padProfile"]');
+    const rowName = (b) => {
+      const span = rows.querySelector(`[data-button="${b}"] .pad-row-name`) || rows.querySelector(`[data-button="${b}"] span`);
+      // (its name alone: not the notes Sluka puts beside it, "hold button, pressed alone", "Micro")
+      const text = span ? [...span.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('') : '';
+      return text.trim();
+    };
+    const names = () => (slukaNames
+      ? Object.fromEntries(BUTTONS.map((b) => [b, rowName(b) || L.NAME_SETS[L.namesOf(stored)][b]]))
+      : L.NAME_SETS[L.namesOf(stored)]);
+    // The actions a row may have, where Sluka's rows have no list of them to copy (0.7.7 on): its "With SlukaCC on"
+    // layout's, grouped and named as Sluka shows them.
+    let picks = null;
+    let nothing = 'Nothing';
+    const choices = async () => {
+      if (picks) return picks;
+      try {
+        const [C, A, I] = await Promise.all([import('/lib/pad-config.js'), import('/lib/actions.js'), import('/lib/i18n.js')]);
+        const T = typeof I.T === 'function' ? I.T : (x) => x;
+        nothing = T('Nothing') || nothing;
+        const groups = typeof C.picksFor === 'function' ? C.picksFor('video') : [];
+        picks = groups.map(([label, ids]) => [T(label), ids.map((id) => [id, T(typeof A.padLabel === 'function' ? A.padLabel(id, 'video') : id)])]);
+      } catch {
+        picks = [];
+      }
+      return picks;
+    };
     const save = (patch) => {
       stored = { ...stored, ...patch };
       return chrome.storage.local.set({ [L.STORE_KEY]: stored });
@@ -68,10 +99,17 @@
     });
 
     const showing = () => mine.checked;
+    // (Sluka 0.7.7 on: its reset of the layout shown and its note on it are for its own layouts)
+    const theirs = ['padResetLayout', 'padLayoutNote'].map((id) => document.getElementById(id)).filter(Boolean);
     function show() {
       const on = showing();
       rows.hidden = on;
       if (reset) reset.hidden = on;
+      for (const node of theirs) {
+        if (on) node.dataset.slukaHidden = node.hidden ? '1' : '0';
+        node.hidden = on || node.dataset.slukaHidden === '1';
+        if (!on) delete node.dataset.slukaHidden;
+      }
       own.hidden = !on;
       hint.hidden = !on;
       back.hidden = !on;
@@ -87,6 +125,10 @@
     function drawOwn() {
       if (!showing()) return;
       const template = rows.querySelector('select');
+      if (!template && !picks) {
+        choices().then(() => { if (picks) drawOwn(); });
+        return;
+      }
       const tab = holdTab();
       const key = tab ? `held${tab}` : 'video';
       const map = L.desktopMap(stored, key);
@@ -107,7 +149,18 @@
         }
         const select = document.createElement('select');
         if (template) select.innerHTML = template.innerHTML;
-        else select.append(new Option('Nothing', ''));
+        else {
+          select.append(new Option(nothing, ''));
+          for (const [label, ids] of picks || []) {
+            const group = document.createElement('optgroup');
+            group.label = label;
+            for (const [id, text] of ids) group.append(new Option(text, id));
+            select.append(group);
+          }
+        }
+        // (an action the list does not have -- one of an older or newer Sluka's -- kept as it is, not lost)
+        const value = button === holder ? '' : map[button] ?? '';
+        if (value && ![...select.options].some((o) => o.value === value)) select.append(new Option(value, value));
         if (button === holder) {
           row.toggleAttribute('data-holder', true);
           select.disabled = true;
@@ -137,6 +190,7 @@
     tested.textContent = '✅ Tested with an 8BitDo Ultimate 2 (X-input mode), in mpv and over a Steam game.';
     field.append(tested);
     status.before(field);
+    if (slukaNames) field.hidden = true;
     const pickNames = () => {
       for (const input of field.querySelectorAll('input')) input.checked = input.value === L.namesOf(stored);
     };
@@ -157,7 +211,7 @@
     const slukaName = (b) => SLUKA_OWN[b] || SLUKA[b];
     let busy = false;
     function relabel() {
-      if (busy) return;
+      if (busy || slukaNames) return;
       busy = true;
       try {
         const n = names();

@@ -169,6 +169,10 @@
           engine({ t: 'anki', id: m.id, tok: m.tok, state: 'queued', title: 'Waiting for Anki…', icon: ANKI_ICON.replace('add', 'queued'), key: 'p' });
           setTimeout(() => engine({ t: 'anki', id: m.id, tok: m.tok, state: 'in', title: 'In Anki, in Sluka::Japanese. Opens its card in Anki (P)', icon: ANKI_ICON, key: 'p' }), 300);
         }
+        else if (m.t === 'today') {
+          // Today's numbers (0.23.0: a theme pack's talk display asks)
+          engine({ t: 'today', id: m.id, read: 1240, learned: 18, cards: 65 });
+        }
         else if (m.t === 'grade') {
           status.set(m.key, m.status);
           engine({ t: 'status', key: m.key, st: m.status, label: look.text.labels[m.status], graded: true });
@@ -180,6 +184,8 @@
       globalThis.__shapes.push(body);
       return { ok: true };
     }
+    // A theme pack put in (0.23.0): where a test sets one before the page starts, or later (then __push({ t: 'theme' })).
+    if (name === 'theme/state') return globalThis.__themeState || { on: false };
     return { ok: true };
   }
 

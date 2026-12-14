@@ -18,7 +18,7 @@ here, and kept up to date, by the app itself:  ./sluka install-anki
 What it does is three small things.
 
 1.  It lets Anki's own little server hand out two folders of this add-on to
-    the review screen: ``web`` (two scripts of the app's) and ``ext`` (a link
+    the review screen: ``web`` (the app's scripts) and ``ext`` (a link
     to Sluka's own files, wherever the app keeps them; or a copy of them, if
     the app was asked for one).
 
@@ -55,7 +55,7 @@ import socket
 import threading
 import time
 
-VERSION = "0.22.0"
+VERSION = "0.23.0"
 PROTOCOL = 1
 PREFIX = "sluka:"
 

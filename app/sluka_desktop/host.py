@@ -159,6 +159,7 @@ class Host:
         self.social = None  # and Sluka game & social (social.py)
         self.pad = None  # and a game controller for mpv and the floating subtitles (pad.py)
         self.engine = ""  # the window toolkit and web engine, as the shell describes them
+        self.served_at = ""  # the address the app's pages are served at (httpd.py)
         # The family the desktop itself is set in, which is what a page's system-ui means: for the look in mpv.
         self.ui_font = ""
         self.started = time.time()
@@ -182,11 +183,36 @@ class Host:
         from .dictionaries import Dictionaries
 
         self.dictionaries = Dictionaries(config.data_dir / "dictionaries", host=self)
+        #: The theme pack put in for the word panels of the floating subtitles and Sluka Vision, if any (themes.py).
+        from .themes import Themes
+
+        self.themes = Themes(config.data_dir, picker=self._pick_theme_folder, on_change=self._theme_changed)
         self._lifecycle_done = False
         try:
             self.store.snapshot_daily(config.data_dir / "snapshots")
         except Exception:  # a safety copy must never stop the app
             log.exception("could not write the daily copy of the storage file")
+
+    def _pick_theme_folder(self, title: str, remember: str = "") -> str:
+        """A theme pack's folder, chosen in the shell's folder window (the same as Sync & backup's)."""
+        if not self.folders.picker:
+            from .themes import PackError
+
+            raise PackError("This window cannot ask for a folder.")
+        return self.folders.picker(title, remember)
+
+    def _theme_changed(self) -> None:
+        """A theme pack put in or taken away (themes.py): the pages that show it -- each bar's, Sluka Vision's -- are told."""
+        pages = [self.bar]
+        if self.bars is not None:
+            pages += list(getattr(self.bars, "extra", {}).values())
+        pages.append(getattr(self.games, "vision", None) if self.games else None)
+        for page in pages:
+            if page is not None and hasattr(page, "to_page"):
+                try:
+                    page.to_page({"t": "theme"})
+                except Exception:
+                    log.exception("a page could not be told of the theme pack")
 
     # ------------------------------------------------------------ entry
 
@@ -202,6 +228,8 @@ class Host:
                 return
             if path == INTERNAL + "boot.js":
                 respond(self._boot_script(req))
+            elif path.startswith(INTERNAL + "theme/"):
+                respond(self.themes.serve(path[len(INTERNAL + "theme/"):], req))
             elif path.startswith(INTERNAL):
                 respond(self._serve_file(self._web_root, path[len(INTERNAL):], req, internal=True))
             else:
@@ -388,6 +416,10 @@ class Host:
                 respond(error_response(400, "not an object"))
                 return
             respond(self.bars.api(name[5:], args))
+            return
+
+        if name.startswith("theme/"):
+            self.themes.api(name[6:], req, respond)
             return
 
         if name.startswith("games/"):

@@ -686,7 +686,8 @@ def anki_addon_folder(given: Path) -> Path | None:
 
 
 def put_anki_addon(config: Config, target: Path) -> tuple[list[str], str]:
-    """The add-on, the app's two scripts and the way to Sluka's files, put into ``target``: ``(what changed, problem)``."""
+    """The add-on, the app's scripts (its page's, and a theme pack's) and the way to Sluka's files, put into ``target``:
+    ``(what changed, problem)``."""
     changed: list[str] = []
     source = config.anki_dir / ANKI_ADDON
     if not (source / "__init__.py").is_file():
@@ -696,7 +697,7 @@ def put_anki_addon(config: Config, target: Path) -> tuple[list[str], str]:
         for name in ("__init__.py", "manifest.json", "config.json", "config.md", "LICENSE.txt"):
             if (source / name).is_file() and _copy_if_other(source / name, target / name):
                 changed.append(name)
-        for name in ("shim.js", "anki-page.js"):
+        for name in ("shim.js", "anki-page.js", "theme-pack.js", "theme-talk.js"):
             if _copy_if_other(config.web_dir / name, target / "web" / name):
                 changed.append(f"web/{name}")
     except OSError as err:

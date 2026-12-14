@@ -26,6 +26,10 @@ if not CHROME:
     pytest.skip("no Chrome here", allow_module_level=True)
 if not (EXTENSION / "dashboard" / "controller-settings.js").is_file():
     pytest.skip("no Sluka extension with its controller settings", allow_module_level=True)
+if (EXTENSION / "lib" / "pad-profile.js").is_file():
+    # (Sluka 0.7.7 on draws its card from markup of its own this page does not have: test_pad_tab_dashboard.py tries
+    # the app's tab in its real Settings page instead)
+    pytest.skip("Sluka's controller card of 0.7.7 on: see test_pad_tab_dashboard.py", allow_module_level=True)
 
 PAGE = """<!doctype html><meta charset="utf-8">
 <div id="padButtonsCard">

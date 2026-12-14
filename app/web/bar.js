@@ -20,6 +20,8 @@
  * something is drawn (report, below): the rest of the screen stays clickable.
  */
 
+import { ThemePack } from './theme-pack.js';
+
 const shim = globalThis.__slukaShim;
 const api = (name, body) => (shim ? shim.api(name, body) : Promise.reject(new Error('Sluka Desktop is not here')));
 
@@ -56,6 +58,9 @@ const toast = $('toast');
 /** Which bar this is, while there is more than one: Bar 1's mark is its origin's (the game's own line). */
 const mark = $('mark');
 const root = document.documentElement;
+/** A theme pack, where one is put in (0.23.0, theme-pack.js): on the panel a click opens, and on the card as the
+ * panel's preview (as Sluka's popup previews a word pointed at: 0.23.0). */
+const themePack = new ThemePack({ api, elements: () => [panel, card], scope: scopedCss, onChange: themed, today: () => askToday() });
 
 /**
  * Which bar this page is (0.22.0, bars.py): 1, the game's own line; 2 to 5, Bar 1's line in another language you
@@ -198,8 +203,11 @@ function hello() {
  * so nothing else here changes with it.  '' for Sluka's own look, and from a Sluka without it.
  */
 let popupSheet = null;
+let popupCss = '';
 function setPopupCss(css) {
-  const text = typeof css === 'string' && css.trim() ? css : '';
+  popupCss = typeof css === 'string' ? css : '';
+  // (a theme pack is a whole theme: Sluka's popup style is not laid under it)
+  const text = popupCss.trim() && !themePack.active ? popupCss : '';
   if (!text && !popupSheet) return;
   if (!popupSheet) {
     popupSheet = document.createElement('style');
@@ -890,29 +898,39 @@ function legendEl(e) {
   return row;
 }
 
-function buildPanel(e) {
-  panel.replaceChildren();
+function buildPanel(e, into = panel, preview = false) {
+  // With a theme pack, the level keys' row is kept while the panel shows (its keys made anew in it): what the theme
+  // draws on it (corner bars) does not come in again at each click; and so is the theme's figure (theme-pack.js).
+  const keep = themePack.active && !into.hidden ? (preview ? into : into.querySelector(':scope > .levels')) : null;
+  if (keep) {
+    // (and what the pack's own code put in it -- her figure, her talk display: theme-pack.js, theme-talk.js -- kept)
+    for (const child of [...into.children]) if (child !== keep && ![...child.classList].some((c) => c.startsWith('n-'))) child.remove();
+  } else {
+    into.replaceChildren();
+  }
   const ph = el('div', 'ph head');
   // (Sluka's popup's own names, for a popup style to find them by: .head the top, .word the word in it)
   ph.append(headEl(e.head, 'word'));
-  const say = sayEl(e);
+  const say = preview ? null : sayEl(e);
   if (say) {
     ph.prepend(say);
     ph.classList.add('has-say');
   }
-  const close = el('button', 'close');
-  close.type = 'button';
-  close.title = 'Close (Esc)';
-  close.dataset.act = 'unpin';
-  close.innerHTML = CLOSE_SVG;
-  const keys = keysEl(e);
-  if (keys) {
-    ph.append(keys);
-    ph.style.setProperty('--keys', String(keys.childElementCount));
+  if (!preview) {
+    const close = el('button', 'close');
+    close.type = 'button';
+    close.title = 'Close (Esc)';
+    close.dataset.act = 'unpin';
+    close.innerHTML = CLOSE_SVG;
+    const keys = keysEl(e);
+    if (keys) {
+      ph.append(keys);
+      ph.style.setProperty('--keys', String(keys.childElementCount));
+    }
+    ph.append(close);
+    const menu = lookMenuEl(e);
+    if (menu) ph.append(menu);
   }
-  ph.append(close);
-  const menu = lookMenuEl(e);
-  if (menu) ph.append(menu);
 
   const sub = el('div', 'sub');
   const reading = readingEl(e.reading);
@@ -957,10 +975,22 @@ function buildPanel(e) {
   }
   if (own && place === 'below') body.append(own);
   // The AI check's answer under the meanings; or, where nothing answered, its button.
-  const band = askBandEl(e);
+  const band = preview ? null : askBandEl(e);
   if (band) body.append(band);
 
-  panel.append(ph, sub, body, levelsEl(e), legendEl(e), el('div', 'foot'));
+  // (the card, the panel's preview with a theme pack: the word, its standing and its meanings, as Sluka's has them)
+  if (preview) {
+    into.append(ph, sub, body);
+    return;
+  }
+  const levels = levelsEl(e);
+  if (keep) {
+    keep.replaceChildren(...levels.childNodes);
+    keep.before(ph, sub, body);
+    keep.after(legendEl(e), el('div', 'foot'));
+  } else {
+    panel.append(ph, sub, body, levels, legendEl(e), el('div', 'foot'));
+  }
 }
 
 /**
@@ -1310,16 +1340,18 @@ function placeOver(node, word, isPanel) {
   const vh = innerHeight;
   const w = word.getClientRects()[0] || word.getBoundingClientRect();
   const b = cc.getBoundingClientRect();
+  // What a theme pack draws past the box (corner bars) is kept off the line and on the screen too.
+  const [ol, ot, or, ob] = themePack.overhang(node);
   if (isPanel) {
-    const room = Math.max(b.top - 16, vh - b.bottom - 16);
+    const room = Math.max(b.top - 16 - ot - ob, vh - b.bottom - 16 - ot - ob);
     node.style.setProperty('--panel-max', `${Math.max(180, Math.floor(room))}px`);
   }
   const r = node.getBoundingClientRect();
-  const x = clamp((w.left + w.right) / 2 - r.width / 2, 8, Math.max(8, vw - r.width - 8));
-  let y = b.top - 8 - r.height;
-  if (y < 8) {
-    const under = b.bottom + 8;
-    y = under + r.height <= vh - 8 ? under : 8;
+  const x = clamp((w.left + w.right) / 2 - r.width / 2, 8 + ol, Math.max(8 + ol, vw - r.width - 8 - or));
+  let y = b.top - 8 - ob - r.height;
+  if (y < 8 + ot) {
+    const under = b.bottom + 8 + ot;
+    y = under + r.height + ob <= vh - 8 ? under : 8 + ot;
   }
   node.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
 }
@@ -1341,7 +1373,8 @@ function showCard() {
     placeOver(panel, word, true);
   } else {
     panel.hidden = true;
-    buildGlance(entry);
+    if (themePack.active) buildPanel(entry, card, true);
+    else buildGlance(entry);
     card.hidden = false;
     placeOver(card, word, false);
   }
@@ -1705,7 +1738,49 @@ function fromEngine(m) {
   else if (m.t === 'verdict') onVerdict(m);
   else if (m.t === 'pad') onPad(m);
   else if (m.t === 'say' && m.text) showToast(m.text, m.seconds || 3);
+  else if (m.t === 'today') onToday(m);
   else if (m.t === 'bye') app.ready = false;
+}
+
+/** Today's numbers in the panel's language (the engine's: Sluka's day records), for a theme pack's talk display. */
+const todayAsked = new Map();
+let todayId = 0;
+function askToday() {
+  if (!app.ready) return Promise.resolve({});
+  const id = ++todayId;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      todayAsked.delete(id);
+      resolve({});
+    }, 4000);
+    todayAsked.set(id, (m) => {
+      clearTimeout(timer);
+      resolve(m);
+    });
+    send({ t: 'today', id }).catch(() => {
+      todayAsked.delete(id);
+      resolve({});
+    });
+  });
+}
+
+function onToday(m) {
+  const done = todayAsked.get(m.id);
+  if (!done) return;
+  todayAsked.delete(m.id);
+  done({ read: m.read, learned: m.learned, cards: m.cards });
+}
+
+// A theme pack's panel grows and shrinks by itself (her talk display): kept in its place, and in the window's shape.
+try {
+  new ResizeObserver(() => {
+    if (panel.hidden || pinned == null || !themePack.active) return;
+    const word = wordEl(pinned);
+    if (word) placeOver(panel, word, true);
+    report();
+  }).observe(panel);
+} catch {
+  /* placed when shown otherwise */
 }
 
 // ------------------------------------------------------------ what the app says
@@ -1760,7 +1835,20 @@ function fromApp(m) {
     onKara(m);
   } else if (m.t === 'engine') {
     fromEngine(m.msg);
+  } else if (m.t === 'theme') {
+    themePack.refresh();
   }
+}
+
+/** A theme pack put in or taken away: the card is the panel's preview while one is in, the plain card again when
+ * not; Sluka's popup style back under the panel, or not. */
+function themed(on) {
+  card.classList.toggle('panel', on);
+  card.toggleAttribute('data-preview', on);
+  if (!on) card.replaceChildren();
+  setPopupCss(popupCss);
+  if (!card.hidden || !panel.hidden) showCard();
+  report(true);
 }
 
 // ------------------------------------------------------------ which parts of the window are drawn on
@@ -1769,6 +1857,12 @@ let reportFrame = 0;
 let reportTimer = 0;
 let reportForced = false;
 let lastShape = '';
+
+/** Room round the card or the panel for its shadows -- and for what a theme pack draws past it. */
+function roomFor(node, pad) {
+  const over = themePack.overhang(node);
+  return pad.map((v, i) => Math.max(v, over[i]));
+}
 
 function union(rects, margin) {
   const real = rects.filter((r) => r && r.width > 0 && r.height > 0);
@@ -1848,8 +1942,8 @@ function tellShape(force) {
     take(mark, [3, 3, 3, 3]);
   }
   // Room for the shadows round them, which reaches the line: the pointer can go from one to the other.
-  take(card, [22, 12, 22, 32]);
-  take(panel, [26, 14, 26, 38]);
+  take(card, roomFor(card, [22, 12, 22, 32]));
+  take(panel, roomFor(panel, [26, 14, 26, 38]));
   if (state.through) take(panel, [0, 0, 0, 0], live);
   take(toast, [4, 4, 4, 4]);
   const round = (list) => list.map((r) => r.map((v) => Math.round(v * 10) / 10));
@@ -2097,6 +2191,7 @@ document.fonts?.ready?.then(() => {
 
 async function listen() {
   applyLook();
+  themePack.refresh();
   channel?.postMessage({ on: true });
   let fresh = true;
   let failures = 0;

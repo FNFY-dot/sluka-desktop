@@ -327,3 +327,30 @@ def test_a_slow_worker_never_holds_a_line_up(browser, site):
     wait_for(page, "() => E.sent.some((m) => m.type === 'readWords')")
     assert not errors, errors
     page.close()
+
+
+def test_today_s_numbers_for_a_theme_pack_s_talk(browser, site):
+    """0.23.0 (theme-talk.js): a player asks for today's numbers in its language -- words read, words that became
+    known, Anki reviews, as Sluka's day records have them (Progress's own days) -- for {read}, {learned} and {cards}
+    in a theme pack's answers.  Read only: nothing is written."""
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"{site}/test.html")
+    wait_for(page, "() => globalThis.E && E.replies !== undefined")
+    page.evaluate("() => E.say('bar', { t: 'hello', v: 2, sub_lang: '' })")
+    wait_for(page, "() => E.replies.some((r) => r.player === 'bar' && r.msg.t === 'ready')", 60000)
+    page.evaluate("() => E.say('bar', { t: 'today', id: 1 })")
+    wait_for(page, "() => E.replies.some((r) => r.msg.t === 'today' && r.msg.id === 1)", 30000)
+    first = page.evaluate("() => E.replies.find((r) => r.msg.t === 'today' && r.msg.id === 1).msg")
+    assert first == {"t": "today", "id": 1, "read": 0, "learned": 0, "cards": 0}
+    page.evaluate("""async () => { const s = await import('/lib/stats.js');
+      await s.recordDayDeltas('es', { read: 123, known: 4, anki: 7 }); }""")
+    before = page.evaluate("() => JSON.stringify(E.store)")
+    page.evaluate("() => E.say('bar', { t: 'today', id: 2 })")
+    wait_for(page, "() => E.replies.some((r) => r.msg.t === 'today' && r.msg.id === 2)", 30000)
+    got = page.evaluate("() => E.replies.find((r) => r.msg.t === 'today' && r.msg.id === 2).msg")
+    assert got == {"t": "today", "id": 2, "read": 123, "learned": 4, "cards": 7}
+    assert page.evaluate("() => JSON.stringify(E.store)") == before
+    assert not errors, errors
+    page.close()

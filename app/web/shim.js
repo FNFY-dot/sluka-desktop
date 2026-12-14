@@ -1989,6 +1989,13 @@
     pads.src = `${BASE}__sluka__/paddesk.js`;
     pads.async = true;
     (document.head || document.documentElement).append(pads);
+    // Settings → Appearance → Desktop themes: a theme pack for the word panels over games (deskthemes.js, themes.py).
+    if (BOOT.bar) {
+      const themes = document.createElement('script');
+      themes.src = `${BASE}__sluka__/deskthemes.js`;
+      themes.async = true;
+      (document.head || document.documentElement).append(themes);
+    }
   }
 
   /*

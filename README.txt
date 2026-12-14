@@ -1,4 +1,4 @@
-Sluka Desktop 0.22.0 for Windows
+Sluka Desktop 0.23.0 for Windows
 ================================
 
 Sluka, the language-learning browser extension, as a program of its own:
@@ -13,6 +13,37 @@ icon, its button in the taskbar -- with Windows' own web view inside them
 (WebView2, the engine of Edge, which comes with Windows apart from the
 Edge browser).  One more page that is never shown holds Sluka's
 background worker.
+
+New in 0.23.0 -- the custom themes update:
+
+- Desktop themes: a theme pack of Sluka Theme Studio's ("Export a
+  pack"), chosen in Sluka's own Settings → Appearance, under Popup
+  style, as its folder or zipped.  Nothing of it is in the app until you
+  choose one, and Remove takes it away.  (Section 7c.)
+- On the floating subtitles' and Sluka Vision's word panels, and on
+  Sluka's own popup in Anki's review screen: the pack's look, her
+  pictures and every animation of hers -- entering and leaving each
+  pose, what she does while she stays, her appearing as the panel
+  opens, her animation when you click her -- drawn by the app from
+  pictures decoded beforehand, so she never blinks or pauses.  The
+  hover card of a word pointed at is the panel's preview in the pack's
+  look, her animated in it.
+- Her talk display: the round button at her feet.  Pressed, the word
+  goes and she stays, with the things you can say to her; she answers
+  with her face, her mouth and her voice, today's numbers in her
+  answers.  The small display, or the large one with her big in the
+  middle; her own lines as it opens and closes, with their voices;
+  every line's Japanese twin, with an EN | JP switch; the theme's
+  moving symbols round her; the bars crossing the panel on the way in
+  and out, closing over her as she disappears.
+- A pack's own scripts are never run: Sluka Desktop plays all of it
+  itself.
+- Works with Sluka 0.7.7, as with 0.7.6 and the versions before it: its
+  popup styles (its own and yours) on the panels over games, its page
+  styles on its pages in the app, and Settings → Game controller's new
+  look -- the app's "mpv and the bar" tab lists what Sluka's "With
+  SlukaCC on" layout may do, and goes by the button names of the
+  controller kind chosen there.  Desktop themes sits after Page style.
 
 New in 0.22.0:
 
@@ -101,7 +132,7 @@ untried, and "When something is wrong" says what to send back.
   later -- the newest from python.org does; with an older one the other
   readers still read the screen, and the menu and the doctor say so.
 - Your own Sluka extension zip (the Chrome edition; this was made with
-  sluka-extension 0.7.4 and 0.7.6).  It is not included.
+  sluka-extension 0.7.4, 0.7.6 and 0.7.7).  It is not included.
 - If you want them: mpv, and Anki.
 
 
@@ -115,7 +146,7 @@ untried, and "When something is wrong" says what to send back.
    Sluka's script would not reach mpv, nor its add-on Anki. (The app says
    so if it finds itself run by one; its own windows work with it.)
 
-2. Double-click Sluka-Desktop-Setup-0.22.0.exe.  Windows asks first, for a
+2. Double-click Sluka-Desktop-Setup-0.23.0.exe.  Windows asks first, for a
    program from the internet that is not signed: "More info", then "Run
    anyway".  Setup's window has a page at a time:
 
@@ -170,7 +201,7 @@ again.  A zip (or a newer Setup) dragged onto Sluka Desktop Setup.exe is
 filled in.
 
 Coming from 0.11.0 or later: the new Setup offers "Update
-Sluka Desktop to 0.22.0" on its page after the licence agreement.  From
+Sluka Desktop to 0.23.0" on its page after the licence agreement.  From
 0.10.0, or an older one unpacked by hand: the new Setup finds it --
 through Windows' list of apps, its shortcuts, or the running app -- and
 offers the same there.  (Not found: Another folder....)
@@ -328,7 +359,8 @@ the mpv player whose window is in front is told of each press.  ✅ Tested
 with an 8BitDo Ultimate 2 in X-input mode.  The buttons do what Settings
 → Game controller's "mpv and the bar" tab says (Sluka Desktop's own
 layout, kept by the app); as it comes, by Xbox's names (the button's
-place, for any controller):
+place, for any controller; with Sluka 0.7.7 on, the tab names them as
+Sluka's own "Controller" choice does):
 
     D-pad → ←            the next or the previous new or learning word of
                          the line, in its small card (the panel, where
@@ -1394,6 +1426,120 @@ fifth report hiding the picture; Hana has every prestige and ruby in
 everything).
 
 
+7c. Theme packs
+---------------
+
+A theme for the word panels over games -- the floating subtitles' (every
+bar's) and Sluka Vision's -- with a character in it: a pack exported by
+Sluka Theme Studio ("Export a pack", its folder in out/packs/<theme>),
+or that folder zipped.  The small card of a word pointed at is the
+panel's preview while a pack is on, as Sluka's popup previews a word on
+a page: the pack's look, her in it, the word, its standing and its
+meanings (no keys, no talk button: nothing is pressed there).
+
+In Sluka's own Settings → Appearance, under Popup style, Desktop themes
+(the app's own card there): "Choose a pack's folder..." (Windows' own
+folder window) or "A zip...".  A newer export of the same pack is put
+in the same way, and replaces it.  The pack is copied into the app's data
+(data\theme); nothing of it is in the app until you choose one, and
+Remove takes it away.  One pack at a time: another replaces it.
+
+What it does on the panels, all of it the pack's own:
+
+- its look: colours, her portrait or her whole figure beside the word,
+  her faces, her blinking and her mouth as she says something, what she
+  says about what the pointer is on, and the word in her speech bubble;
+- her poses: each change of pose -- a level pointed at, the word known,
+  the meanings read -- played as the studio made it, the pose she was in
+  leaving to its end, then the new one entering; at rest, her state
+  animations (now and then, once, or without pause); her "Appearing" as
+  the panel opens, where the pack has it so; mirrored on the right side
+  where it says so;
+- its moving bars, sweeping in as the panel opens and drifting, and its
+  floating bars over three corners and the one that comes and goes
+  (from another place in its round each time the panel opens): the
+  window's room for them is kept, and they never cover the line.
+
+Every frame is shown, in its order, none skipped and none blank: the
+pack's files are fetched once as soon as it is put in, an animation's
+frames are decoded a few ahead of the one shown, and her figure is drawn
+by the app on a canvas of its own exactly where the pack's CSS lays her
+(her box, her breathing, her side, her fading edge) -- never a picture
+the web engine would still have to decode as it draws, which would show
+nothing for a moment.
+
+A pack's own scripts (player.js, talk.js) and pages are never copied nor
+run: Sluka Desktop plays her animations itself, from what pack.json says.
+Only pack.json, its CSS, pictures (AVIF, PNG, WebP, JPEG, GIF) and voices
+are taken, and its CSS may name only the pack's own files: an address
+anywhere else in it is taken out as it is copied, so a pack cannot reach
+out of this computer.
+
+While a pack is on, it is the panels' theme here: a popup style of
+Sluka's (Settings → Appearance → Load a CSS file...) is not laid under
+it.  A popup style -- one CSS file, a community theme -- needs no pack:
+it dresses these panels, Sluka's own popup on pages and in Anki's review
+screen alike.  Her talk display, where the pack has one: a round button at her feet.
+Pressed, the word and its meanings go and only she stays, with the
+things you can say to her; choose one and she answers with a line
+written for it (one of several by dice, never the same twice running),
+with the face given it, her mouth moving, its voice if it has one, and
+an animation of hers if one was chosen.  In her answers {read},
+{learned} and {cards} are today's words read, words learned and Anki
+cards in the panel's language, as Sluka's Progress counts them.
+Pressed again, or the panel closed, the word is back.
+
+- The small display: her standing figure beside it, what is said in
+  bubbles, the things to say as buttons.
+- The large display (a pose of hers on the studio's wider canvas): the
+  panel grows to 720 pixels across, she stands big in its middle, her
+  face, eyes and mouth over her and her animations played, drawn as
+  her figure is, never blank; the things to say float under her in an
+  arc, four at a time ("more..."), typed in once they have landed; a
+  branch has its own, and "main topics" back; what she says is typed
+  into a box beside her head; once said, anything pressed brings the
+  main topics back.
+- On the way in and out, where the theme has its bars for it: she
+  leaves her pose and disappears, three sets of bars cross the panel,
+  it changes behind them, they part like claws, and she appears again.
+  Going in, her pose leaves at twice its speed (three times when it
+  lasts over a second and a half) and the bars wait for the last frame
+  of her disappearing; leaving the large display, they start while she
+  still plays hers, as long before its end as the theme says, counted
+  in her frames as they really play.
+- Her own lines (a pack of the studio's newer versions): some as the
+  large display opens, before her greeting, and some before it closes,
+  one after another, each with its voice; a click goes on to the next,
+  and pressing the button again while she says her last ones goes on
+  too.  Her voices are as loud as the theme sets her and each line its
+  share of that.
+- EN | JP: where her lines have Japanese twins, a switch in two halves
+  on the large display; the things to say change at once, what she is
+  saying stays; the choice is kept for next time.  A Japanese line with
+  no voice of its own is not read out in English.
+- The theme's pictures round her (the symbols the studio places): up
+  to three, behind her or in front of her, each moving as the theme
+  says, seen while she idles; mirrored with her where she is.
+
+Clicked on herself (the panel where nothing of the word's is), she
+plays her pose's animation for a click, the next one each time where
+it has several; after one set to leave her in another pose, she stays
+as its last frame shows her until another pose is due.  Her own
+animations wait while her mouth moves, and her way into a pose passes
+quickly near its start, as the studio plays them.
+
+In Anki's review screen (section 5): the same pack on Sluka's own popup
+there -- its CSS in the popup after Sluka's own sheets (your popup style
+off under it while the pack is on), her figure, her poses and her talk
+display, today's numbers in the language read.  The popup opened on a
+word and its hover preview both have her played (the talk button only
+on the opened one).  The app's log says when a pack comes on in Anki.  The pack's pictures and voices come from Sluka Desktop itself
+(only a page of this computer's own may read them, Anki's), so it shows
+while the app runs; a pack put in or taken away shows on the next card.
+Restart Anki once after updating Sluka Desktop: the add-on carries the
+two scripts that play it.
+
+
 8. Settings
 -----------
 
@@ -1460,6 +1606,7 @@ Everything is in the app folder, under data\ :
                           text thread, hook codes and "hook by itself"
     data\screentext.json  for each game, the box read on the screen
     data\mpv-fonts.json   which fonts were copied for mpv (section 4)
+    data\theme\          the theme pack put in, if any (section 7c)
     data\speech\         audio subtitles' engine and models, where you
                           downloaded them (section 7): not yours, so
                           uninstalling takes them away with the app
@@ -1499,6 +1646,71 @@ in forms the other cannot read.
 
 Tested on Linux, with the same code that runs on Windows:
 
+- A pack in Anki's review screen (test_anki_theme_page.py, test_themes.py):
+  a stand-in review screen served as Anki serves the add-on's folder,
+  its bridge answered as the app answers, a popup made as Sluka's is (an
+  open shadow root, its four sheets): the pack asked for through the
+  add-on, its CSS in the popup's root after Sluka's sheets, the popup
+  style off under it; the popup opened on a word with her figure drawn
+  and a pose played frame by frame, from the app's own address; her talk
+  display with today's numbers from Sluka's day records; what the pack's
+  code put in the popup back after Sluka makes it anew; the hover preview
+  hers by the CSS; the pack taken away, all as it was.  The pictures
+  readable by a page of this computer's own, no other site's.  Not
+  tried: a real Anki.
+
+- A pack's talk display (test_theme_pack_page.py, test_engine_progress.py):
+  in a real Chromium, on the floating subtitles and Sluka Vision: the
+  button, the bars crossing the panel both ways, her greeting, an answer
+  with today's numbers (the engine's, from Sluka's own day records, read
+  only) and its voice, her face and mouth while she speaks, never the
+  same answer twice running; the large display: 720 pixels across, her
+  figure drawn with her face over it and her idle animation played, the
+  things to say four at a time with "more...", a branch and "main
+  topics", an answer typed, the main topics back once it is said, the
+  window's shape taking the larger panel in; the word back when it is
+  closed, and next time the panel opens.  The pack's talk.js never run.
+  With Utaha (breathing): filmed through, both ways.
+  Newer packs: her opening lines one after another, each voice where it
+  is and as loud as the theme and line say (50 % of 30 %), a voice's end
+  or a click the next, then her greeting; the pictures round her where
+  the theme puts them, mirrored, one in front, shown while she idles;
+  EN | JP, the things to say and her answer in Japanese, kept for next
+  time, an English voice not read for a Japanese line; her leaving lines
+  before the bars, pressed again on; her clicked: her animation for it,
+  its last frame held, then that pose's way out and the next pose's way
+  in.  With Utaha (still), the user's pack: her voices played (001.wav
+  at 30 %, 006.mp3), the three symbols moving, the bars closing over her
+  disappearing, her "interact" on a click; going in, her book pose's
+  leaving at double speed, all 48 frames of her disappearing, the bars
+  on its last frame.
+
+- Theme packs (test_themes.py, test_theme_pack_page.py, test_deskthemes_page.py):
+  Settings → Appearance → Desktop themes in Sluka 0.7.6's real dashboard,
+  served by the app's host: the card under Popup style, a pack chosen
+  from its folder or as a zip, said what it is, taken away, a zip that
+  is not one said why; the floating subtitles told each time.
+  a pack put in from its folder (or the folder above it) and from a zip
+  with its folder or without, through the app's host; only its pack.json,
+  CSS, pictures and voices taken, never its scripts or pages; its CSS's
+  own files named at their address here, every other address (another
+  site, the app's calls, a path out of the pack, an @import) taken out;
+  zip paths out of the pack, links and what is too large refused; its
+  files served under its own address, kept by the browser, nothing else
+  of the folder; the pages told when it changes.  In a real Chromium, on
+  the floating subtitles and Sluka Vision: its CSS kept to the panel,
+  Sluka's popup style not under it, both back as they were once it is
+  taken away; the card the panel's preview, her played in it; her appearing, then entering her pose,
+  each change of pose leaving and entering, her state animation when due
+  -- every frame in its order, none skipped -- drawn on her canvas where
+  the CSS's ::before is, to the pixel; her face away while frames play;
+  the level row kept as a level is clicked; the window's room for the
+  corner bars, kept off the line.  The pack of Sluka Theme Studio this
+  was made for, Utaha (breathing): every frame of its leaving and
+  entering shown, and, filmed in a real Chromium over six changes of
+  pose, not one frame without her (the first build's way of swapping pictures
+  in the CSS: ten).  Not tried: WebView2 itself with a pack.
+
 - More than one bar (test_bars.py, test_bar_page.py, test_dock_page.py):
   through the app, as many bar windows as bars chosen while the floating
   subtitles are on, each its own page, shape, clicks, screen and player
@@ -1509,6 +1721,18 @@ Tested on Linux, with the same code that runs on Windows:
   asked as they document, keys checked, kept, never told back; in a real
   Chromium, each bar's mark in its window's shape, the ⋯ menu, the bar
   tabs and each bar's pane; karaoke's ⋯ straight to its settings.
+
+- Sluka 0.7.7: the whole suite with it, as with 0.7.6 -- every part of
+  the extension the app borrows still there (its code shipped minified
+  now: each name the app imports looked for, forty modules), its
+  manifest as 0.7.6's but for the version; Settings → Game controller
+  in its real dashboard through the app's host: the app's tab beside
+  its twelve layouts, its rows listing Sluka's "With SlukaCC on"
+  actions in Sluka's groups and words, the app's choices kept and
+  saved apart, the buttons named as Sluka's controller kind names them
+  (its notes, "Micro", not taken along), Sluka's reset and note for its
+  own layouts away while the app's is shown; Desktop themes after Page
+  style.
 
 - Sluka 0.7.4 and 0.7.6, each: every part of the extension the app
   borrows found in both; Anki cards with their audio clip (0.7.6: in the
@@ -2290,7 +2514,7 @@ Not run anywhere, because it needs Windows itself:
   Each is Windows' own way of doing it, called as Windows documents it,
   but none of it ran here.  If Setup's window does something wrong, a
   terminal says what its work would be:
-      .\Sluka-Desktop-Setup-0.22.0.exe --headless find
+      .\Sluka-Desktop-Setup-0.23.0.exe --headless find
 - Sluka Vision against Google itself (its request is the
   one LunaTranslator's NativeUtils sends, and its answer was read as
   Chromium's protos define it, but neither went over the network here),
@@ -2505,7 +2729,7 @@ these are the differences that matter:
   away: the zip still installs as before (section 2, without the setup).
   Setup says it stopped on an error: send what it says.  It does not find
   your Sluka Desktop: "Another folder...".  In a terminal,
-      .\Sluka-Desktop-Setup-0.22.0.exe --headless find
+      .\Sluka-Desktop-Setup-0.23.0.exe --headless find
   says which Python and which Sluka Desktops it finds.
 - Reading or Listening on the Home page does not go up: an mpv opened
   before the update counts nothing (open the video again); for a film,
@@ -2603,8 +2827,8 @@ and whether Google Lens has had its yes (and can have the question put
 again).  Setup in a terminal shows its agreement, and the notices after
 it, with
 
-    .\Sluka-Desktop-Setup-0.22.0.exe --headless license
+    .\Sluka-Desktop-Setup-0.23.0.exe --headless license
 
 and installs or updates only when told it was accepted:
 
-    .\Sluka-Desktop-Setup-0.22.0.exe --headless install --accept-license
+    .\Sluka-Desktop-Setup-0.23.0.exe --headless install --accept-license
