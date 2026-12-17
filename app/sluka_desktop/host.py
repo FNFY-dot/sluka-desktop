@@ -81,6 +81,9 @@ STREAMED = ("download", "folders/piece")
 #: Sluka social's button in the side panel (0.20.12): hidden -- and Sluka social as if off -- until Sluka's owner agrees
 #: to it; True brings it back as it was.
 SOCIAL_BUTTON_SHOWN = False
+#: Sluka companion, a character of your own in the side panel (companions.py): Windows for now.  (SLUKA_COMPANION=1
+#: has it elsewhere, for trying it out and for the tests.)
+COMPANION = os.name == "nt" or os.environ.get("SLUKA_COMPANION") == "1"
 
 _HEAD_TAG = re.compile(rb"<head(\s[^>]*)?>", re.IGNORECASE)
 _HTML_TAG = re.compile(rb"<html(\s[^>]*)?>", re.IGNORECASE)
@@ -187,6 +190,10 @@ class Host:
         from .themes import Themes
 
         self.themes = Themes(config.data_dir, picker=self._pick_theme_folder, on_change=self._theme_changed)
+        #: Sluka companion: a character of your own in the side panel (companions.py; Windows, 0.23.0).
+        from .companions import Companions
+
+        self.companions = Companions(config.data_dir, picker=self._pick_theme_folder)
         self._lifecycle_done = False
         try:
             self.store.snapshot_daily(config.data_dir / "snapshots")
@@ -213,6 +220,13 @@ class Host:
                     page.to_page({"t": "theme"})
                 except Exception:
                     log.exception("a page could not be told of the theme pack")
+        # Anki reads the pack from its add-on (a link to the app's packs, or a copy of them, kept in step here).
+        try:
+            from .install import refresh_anki_theme
+
+            refresh_anki_theme(self.config)
+        except Exception:
+            log.exception("the theme pack could not be put where Anki reads it")
 
     # ------------------------------------------------------------ entry
 
@@ -230,6 +244,8 @@ class Host:
                 respond(self._boot_script(req))
             elif path.startswith(INTERNAL + "theme/"):
                 respond(self.themes.serve(path[len(INTERNAL + "theme/"):], req))
+            elif path.startswith(INTERNAL + "companion/"):
+                respond(self.companions.serve(path[len(INTERNAL + "companion/"):], req))
             elif path.startswith(INTERNAL):
                 respond(self._serve_file(self._web_root, path[len(INTERNAL):], req, internal=True))
             else:
@@ -337,6 +353,8 @@ class Host:
             "games": bool(self.games),
             # Sluka social's button in the side panel: hidden until Sluka social is released.
             "social": SOCIAL_BUTTON_SHOWN,
+            # Sluka companion in the side panel (Windows for now).
+            "companion": COMPANION,
         }
         boot.update(self.boot_extra)
         text = "globalThis.__SLUKA_BOOT__ = " + json.dumps(boot, ensure_ascii=False) + ";\n"
@@ -420,6 +438,13 @@ class Host:
 
         if name.startswith("theme/"):
             self.themes.api(name[6:], req, respond)
+            return
+
+        if name.startswith("companion/"):
+            if not COMPANION:
+                respond(error_response(404, "Sluka companion is for Windows for now"))
+                return
+            self.companions.api(name[10:], req, respond)
             return
 
         if name.startswith("games/"):

@@ -445,6 +445,43 @@
     .sluka-icon .tile { fill: #111110; stroke: #f2f0eb; stroke-opacity: .16; stroke-width: 5.2; }
     .theme[data-theme='dark'] .sluka-icon .tile { fill: rgb(var(--bg)); stroke: none; }
     .locked.hello p { font-size: 17px; font-weight: 600; color: rgb(var(--ink2)); }
+    /* Sluka companion (0.23.0): a character of yours where Sluka's icon is, bottom-anchored, her bubble under her. */
+    .home .room.has-comp { justify-content: flex-end; align-items: stretch; }
+    .comp { position: relative; flex: 1; min-height: 0; width: 100%; }
+    .comp canvas { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: block; }
+    .comp canvas.at-her { cursor: pointer; }
+    .comp.gone canvas { opacity: 0; }
+    /* Her out-of-panel notification: her bubble out from the panel's edge, beside its handle. */
+    .say.nudge { position: fixed; left: auto; bottom: auto; z-index: 2147483000; pointer-events: auto; cursor: pointer;
+      transform: rotate(2deg); transform-origin: 0 50%; animation: say-left .32s cubic-bezier(.2, .9, .3, 1.3) both; }
+    .say.nudge.from-right { transform: rotate(-2deg); transform-origin: 100% 50%; animation-name: say-right; }
+    @keyframes say-right { from { opacity: 0; transform: translateX(40px) rotate(4deg) scale(.7); } }
+    /* Sulking: Sluka's icon back in the room, where it is without her; her bubble over it. */
+    .comp .comp-icon { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; z-index: 1; animation: comp-in .25s ease-out; }
+    .comp .comp-icon.locked { padding: 0 28px 24px; }
+    .comp.fade canvas { animation: comp-in .2s ease-out; }
+    @keyframes comp-in { from { opacity: 0; } }
+    .say { position: absolute; z-index: 2; width: max-content; max-width: min(300px, calc(100% - 44px)); left: 50%; bottom: 8px; pointer-events: none;
+      --paper: #fff; --ink: #000; --edge: #000; --accent: #e60f23;
+      transform: translateX(-50%) rotate(-2deg); animation: say-pop .28s cubic-bezier(.2, .9, .3, 1.3) both; }
+    .say .flt { position: relative; animation: say-float 5s ease-in-out .3s infinite alternate; }
+    .say .l1, .say .l2 { position: absolute; }
+    .say .l1 { inset: -9px -14px -11px -20px; background: var(--accent); clip-path: polygon(6% 12%, 100% 0, 94% 88%, 30% 100%, 0 62%); }
+    .say .l2 { inset: -5px -8px -6px -16px; background: var(--edge); clip-path: polygon(0 46%, 7% 6%, 97% 0, 100% 80%, 12% 100%, 9% 68%); }
+    .say .plate { position: relative; background: var(--paper); color: var(--ink); padding: 10px 16px 11px;
+      clip-path: polygon(3% 4%, 98% 0, 100% 86%, 6% 100%, 4% 62%, 0 50%); font: 800 14px/1.35 system-ui, 'Segoe UI', sans-serif;
+      white-space: pre-wrap; overflow-wrap: anywhere; min-width: 60px; }
+    .say .plate .ghost { visibility: hidden; }
+    .say.out { animation: say-out .35s ease-in both; }
+    /* She will not come out: her bubble alone, from the panel's left side, where her head would be. */
+    .say.from-left { left: 22px; bottom: auto; transform: rotate(2deg); transform-origin: 0 50%; animation-name: say-left; }
+    .say.from-left .l1 { clip-path: polygon(0 20%, 100% 0, 94% 88%, 30% 100%, 0 70%); }
+    @keyframes say-pop { from { opacity: 0; transform: translateX(-50%) rotate(-9deg) scale(.6); } }
+    @keyframes say-left { from { opacity: 0; transform: translateX(-40px) rotate(-4deg) scale(.7); } }
+    @keyframes say-float { to { transform: translate(4px, -5px); } }
+    @keyframes say-out { to { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .say, .say .flt { animation: none !important; } }
     /* Sluka game & social: your profile, in the room above the buttons. */
     .home .room.profile { align-items: stretch; justify-content: flex-start; }
     /* Your profile up: the room grows to hold it, the buttons go below it, and the whole scrolls. */
@@ -3815,11 +3852,666 @@
     if (field) node.style.setProperty('--field', field);
     else node.style.removeProperty('--field');
   }
+  /* ------------------------------------------------------------ Sluka companion (0.23.0, Windows) */
+
+  /*
+   * A character of yours in the room above the buttons, in place of Sluka's icon: her panel pack (companions.py,
+   * Settings → Appearance → Sluka companion).  She stands there while the panel is open (`idle`), says a line as it
+   * opens, and plays `leave` as it closes, riding along as it slides away.  Clicked on her own pixels (not the space
+   * round her), she plays `interact`, holds it (her `interactHold` looping, if she has one: talking in the pose), and
+   * plays it back to where she was.
+   *
+   * Her moods, as the panel is opened and closed: closed quickly after opening (`rules.quick_s`) and opened again
+   * soon after (`rules.fast_s`) -- toggled, not just closed and opened again -- she comes back angry (the "angry" mood's animations, and an angry line); once more, she won't come out -- only her bubble, from
+   * the panel's left side, for `rules.cooldown_s` -- and opened after that, she is herself again, with a line of
+   * forgiveness.  Opened again without a quick toggle -- you stopped -- she is calm again.  Kept in this browser's
+   * storage, so a page changed in between counts the same.
+   */
+  const COMPANION = BOOT.companion === true;
+  const COMP_KEY = 'sluka-desktop:companion';
+  const comp = {
+    state: null,      // the app's companion/state
+    panel: null,      // her panel.json
+    base: '',         // where her files are
+    node: null,       // .comp in the room
+    canvas: null,
+    frames: new Map(),// path -> decoded Image
+    clip: null,       // {frames: Image[], fps, loop, back, start, onend}
+    raf: 0,
+    shown: null,      // the Image drawn last
+    mood: 'calm',     // 'calm' | 'angry' | 'sulk'
+    busy: '',         // '' | 'leave' | 'interact'
+    say: null,        // the bubble
+    sayTimer: 0,
+    typeTimer: 0,
+    voice: null,
+    holdTimer: 0,
+    lastLine: {},
+    slideTimer: 0,
+    idleTimer: 0,     // her idle lines while you look at her
+    nudgeTimer: 0,    // her out-of-panel notifications
+  };
+
+  function compMemory() {
+    try {
+      const got = JSON.parse(localStorage.getItem(COMP_KEY) || '{}');
+      return got && typeof got === 'object' ? got : {};
+    } catch {
+      return {};
+    }
+  }
+  function compRemember(memory) {
+    try {
+      localStorage.setItem(COMP_KEY, JSON.stringify(memory));
+    } catch { /* this window alone, then */ }
+  }
+  function compUrl(rel) {
+    return String(shim.base || '/').replace(/\/$/, '') + comp.base + rel.split('/').map(encodeURIComponent).join('/');
+  }
+
+  /** Her pack, as the app has it now: asked each time the panel opens (it may have been put in, or taken away). */
+  async function compRefresh() {
+    if (!COMPANION) return false;
+    const state = await call('companion/state', {});
+    const on = !!(state && state.on && state.shown);
+    if (!on) {
+      comp.state = state && typeof state.on === 'boolean' ? state : null;
+      compTakeAway();
+      return false;
+    }
+    const changed = comp.state?.rev !== state.rev || !comp.panel;
+    comp.state = state;
+    if (changed) {
+      comp.base = state.base;
+      comp.panel = null;
+      comp.frames.clear();
+      try {
+        const answer = await fetch(compUrl('panel.json'), { cache: 'no-store' });
+        comp.panel = answer.ok ? await answer.json() : null;
+      } catch {
+        comp.panel = null;
+      }
+      if (!comp.panel?.animations?.idle) {
+        compTakeAway();
+        return false;
+      }
+    }
+    compPlace();
+    return true;
+  }
+
+  /** Her animations for the mood she is in (the mood's own, else her calm ones). */
+  function compAnim(name, mood = comp.mood) {
+    const p = comp.panel;
+    if (!p) return null;
+    if (mood === 'angry') return p.moods?.angry?.animations?.[name] || (name === 'leave' || name === 'talk' ? null : p.animations[name]);
+    return p.animations[name] || null;
+  }
+
+  function compLoad(anim) {
+    if (!anim) return Promise.resolve([]);
+    return Promise.all(anim.frames.map((rel) => {
+      let got = comp.frames.get(rel);
+      if (!got) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = compUrl(rel);
+        // decoded; or, if decode() gives up, loaded at least
+        got = img.decode().then(() => img, () => (img.complete ? img
+          : new Promise((done) => { img.onload = img.onerror = () => done(img); })));
+        comp.frames.set(rel, got);
+      }
+      return got;
+    }));
+  }
+  /** Every frame of hers, fetched once the panel is open (her idle first: the rest after). */
+  function compPreload() {
+    const p = comp.panel;
+    if (!p) return;
+    const all = [...Object.values(p.animations), ...Object.values(p.moods || {}).flatMap((m) => Object.values(m.animations || {}))];
+    for (const anim of all) compLoad(anim);
+  }
+
+  function compPlace() {
+    if (!room || !comp.panel) return;
+    if (!comp.node) {
+      comp.canvas = el('canvas', { 'aria-hidden': 'true' });
+      comp.node = el('div', { class: 'comp', role: 'img', 'aria-label': comp.panel.name || 'Your companion' });
+      comp.node.append(comp.canvas);
+      comp.canvas.addEventListener('click', (e) => {
+        if (!compAt(e)) return;
+        e.stopPropagation();
+        compInteract();
+      });
+      let last = 0;
+      comp.canvas.addEventListener('pointermove', (e) => {
+        if (e.timeStamp - last < 60) return;
+        last = e.timeStamp;
+        comp.canvas.classList.toggle('at-her', compAt(e) && compCanInteract());
+      });
+      comp.canvas.addEventListener('pointerleave', () => comp.canvas.classList.remove('at-her'));
+      // (the window resized: her height follows the room's)
+      if (globalThis.ResizeObserver) new ResizeObserver(() => compSize()).observe(comp.node);
+    }
+    if (comp.node.parentElement !== room) {
+      room.classList.add('has-comp');
+      room.replaceChildren(comp.node);
+    }
+    comp.node.setAttribute('aria-label', comp.panel.name || 'Your companion');
+    compSize();
+  }
+
+  /** Sluka's icon back where she was. */
+  function compTakeAway() {
+    compStop();
+    compHush(true);
+    if (comp.node?.parentElement === room) {
+      room.classList.remove('has-comp');
+      room.replaceChildren(GAMES ? locked : '');
+    }
+  }
+
+  /** Her height: the room's, less 40 px, and at most 380 px; her width as her pictures have it. */
+  function compSize() {
+    if (!comp.canvas || !comp.node || !comp.panel) return;
+    const fig = comp.panel.figure || {};
+    const roomH = comp.node.clientHeight || room.clientHeight || 400;
+    const h = Math.max(60, Math.min(roomH - 16, 380));
+    const w = Math.min(Math.round(h * (fig.width || 900) / (fig.height || 1125)), 376);
+    const hh = Math.round(w * (fig.height || 1125) / (fig.width || 900));
+    const scale = Math.min(2, globalThis.devicePixelRatio || 1);
+    const bw = Math.round(w * scale);
+    const bh = Math.round(Math.min(h, hh) * scale);
+    if (comp.canvas.width !== bw || comp.canvas.height !== bh) {
+      comp.canvas.width = bw;
+      comp.canvas.height = bh;
+      comp.canvas.style.width = `${w}px`;
+      comp.canvas.style.height = `${Math.min(h, hh)}px`;
+      compDraw(comp.shown);
+    }
+  }
+
+  function compDraw(img) {
+    // (a picture not decoded yet: the one before stays until it is -- she never blinks out)
+    if (img && !(img.complete && img.naturalWidth)) {
+      comp.waiting = img;
+      img.addEventListener('load', () => { if (comp.waiting === img) compDraw(img); }, { once: true });
+      return;
+    }
+    comp.waiting = null;
+    comp.shown = img || null;
+    const c = comp.canvas;
+    if (!c) return;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.clearRect(0, 0, c.width, c.height);
+    if (img && img.naturalWidth) {
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, c.width, c.height);
+    }
+  }
+
+  /** Whether the point is on her: the frame drawn now, opaque there (her hair's strands too, not the space round her). */
+  function compAt(e) {
+    const c = comp.canvas;
+    if (!c || !comp.shown || comp.node.classList.contains('gone')) return false;
+    const r = c.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) * c.width / r.width);
+    const y = Math.floor((e.clientY - r.top) * c.height / r.height);
+    if (x < 0 || y < 0 || x >= c.width || y >= c.height) return false;
+    try {
+      return c.getContext('2d', { willReadFrequently: true }).getImageData(x, y, 1, 1).data[3] > 40;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Her pack fetched and her pictures decoded as the page loads, so the first time the panel opens she is there at once. */
+  async function compEarly() {
+    if (!COMPANION) return;
+    try {
+      if (await compRefresh()) compPreload();
+    } catch { /* at the panel's opening, then */ }
+  }
+
+  /** Plays `anim` (from its first frame; `back`: from its last, to its first), then `onend`. */
+  async function compPlay(anim, { loop = false, back = false, fps = 0, onend = null } = {}) {
+    const frames = await compLoad(anim);
+    if (!frames.length) {
+      onend?.();
+      return;
+    }
+    const clip = { frames: back ? [...frames].reverse() : frames, fps: fps || anim.fps || 24, loop, onend, start: performance.now() };
+    comp.clip = clip;
+    compDraw(clip.frames[0]);
+    cancelAnimationFrame(comp.raf);
+    const tick = (now) => {
+      if (comp.clip !== clip) return;
+      const n = Math.floor((now - clip.start) * clip.fps / 1000);
+      if (n >= clip.frames.length && !clip.loop) {
+        compDraw(clip.frames[clip.frames.length - 1]);
+        comp.clip = null;
+        clip.onend?.();
+        return;
+      }
+      const img = clip.frames[clip.loop ? n % clip.frames.length : n];
+      if (img !== comp.shown) compDraw(img);
+      if (clip.frames.length > 1 || !clip.loop) comp.raf = requestAnimationFrame(tick);
+    };
+    comp.raf = requestAnimationFrame(tick);
+  }
+  function compStop() {
+    comp.clip = null;
+    cancelAnimationFrame(comp.raf);
+    clearTimeout(comp.holdTimer);
+    comp.busy = '';
+  }
+  /** Standing as her mood has her: `idle`, or `talk` while a line is being said. */
+  function compIdle(talking = false) {
+    comp.busy = '';
+    const talk = talking && compAnim('talk');
+    compPlay(talk || compAnim('idle'), { loop: true });
+  }
+
+  // ---- her lines
+
+  /** Her lines' language, as Settings → Appearance → Sluka companion has it ("Her lines in"): any of her pack's. */
+  function compLang() {
+    return String(comp.state?.lang || comp.panel?.languages?.[0] || 'en');
+  }
+  /**
+   * A line of hers in that language: its text there, and its voice there; where the line has none in it, in her pack's
+   * own language ("text", "voice") -- never a voice in one language under a text in another.
+   */
+  function compWords(line) {
+    const main = comp.panel?.languages?.[0] || 'en';
+    const want = compLang();
+    if (want !== main && line.texts?.[want]) {
+      return { text: line.texts[want], file: line.voices?.[want] || '', lang: want };
+    }
+    if (line.text) return { text: line.text, file: line.voice || '', lang: main };
+    // (no text in her own language: the first she has)
+    const [code, text] = Object.entries(line.texts || {})[0] || [main, ''];
+    return { text, file: line.voices?.[code] || '', lang: code };
+  }
+  /** One of her lines of `kind`, never the same twice in a row. */
+  function compLine(kind, only = null) {
+    const all = comp.panel?.lines?.[kind] || [];
+    const list = only ? all.filter(only) : all;
+    if (!list.length) return null;
+    // (her idle lines in turn, one after another; the rest at random, never the same twice in a row)
+    if (kind === 'idle' || kind === 'angryIdle') {
+      const i = ((comp.lastLine[kind] ?? -1) + 1) % list.length;
+      comp.lastLine[kind] = i;
+      return list[i];
+    }
+    let i = Math.floor(Math.random() * list.length);
+    if (list.length > 1 && i === comp.lastLine[kind]) i = (i + 1) % list.length;
+    comp.lastLine[kind] = i;
+    return list[i];
+  }
+  function compHush(now = false) {
+    clearTimeout(comp.sayTimer);
+    clearInterval(comp.typeTimer);
+    comp.typeTimer = 0;
+    try {
+      comp.voice?.pause();
+    } catch { /* gone */ }
+    comp.voice = null;
+    const say = comp.say;
+    comp.say = null;
+    if (!say) return;
+    if (now) say.remove();
+    else {
+      say.classList.add('out');
+      setTimeout(() => say.remove(), 360);
+    }
+  }
+  /**
+   * She says a line of `kind`: the bubble pops in under her (or, sulking, from the panel's left side), the text types
+   * out at 34 ms a character with her voice, if it has one; `talk` while it does.  `stay`: the bubble kept up.
+   */
+  function compSay(kind, { fromLeft = false, stay = false, line: given = null } = {}) {
+    compHush(true);
+    const line = given || compLine(kind);
+    if (!line || !comp.node) return;
+    const { text, file, lang } = compWords(line);
+    const look = comp.panel.look?.bubble || {};
+    const typed = el('span', { class: 'tx' });
+    const plate = el('div', { class: 'plate' }, typed, el('span', { class: 'ghost', text }));
+    const say = el('div', { class: `say${fromLeft ? ' from-left' : ''}`, role: 'status' },
+      el('div', { class: 'flt' }, el('div', { class: 'l1' }), el('div', { class: 'l2' }), plate));
+    for (const key of ['paper', 'ink', 'edge', 'accent']) if (look[key]) say.style.setProperty(`--${key}`, look[key]);
+    say.lang = lang;
+    // Where: under her, overlapping her by 34 px; from the left, where her head would be.
+    const c = comp.canvas;
+    const figH = c ? parseFloat(c.style.height) || 300 : 300;
+    // (under her, overlapping her: the bubble at the room's foot, over her where she meets the buttons; from the
+    // left, at her head)
+    if (fromLeft) say.style.top = `${Math.max(8, (comp.node.clientHeight - figH) + figH * 0.16)}px`;
+    comp.node.append(say);
+    comp.say = say;
+    // The text, typed; the ghost keeps the bubble its whole size from the start.
+    const chars = [...text];
+    let n = 0;
+    const talking = comp.mood !== 'sulk' && !comp.busy;
+    if (talking && compAnim('talk')) compIdle(true);
+    comp.typeTimer = setInterval(() => {
+      n += 1;
+      typed.textContent = chars.slice(0, n).join('');
+      plate.lastChild.textContent = chars.slice(n).join('');
+      if (n >= chars.length) {
+        clearInterval(comp.typeTimer);
+        comp.typeTimer = 0;
+        compSaid(stay);
+      }
+    }, 34);
+    if (file) {
+      try {
+        const audio = new Audio(compUrl(file));
+        const vol = (Number(comp.panel.look?.volume ?? 100) / 100) * (Number(line.vol ?? 100) / 100);
+        audio.volume = Math.max(0, Math.min(1, vol));
+        audio.addEventListener('ended', () => {
+          if (comp.voice === audio) {
+            comp.voice = null;
+            compSaid(stay);
+          }
+        });
+        comp.voice = audio;
+        audio.play().catch(() => { if (comp.voice === audio) comp.voice = null; });
+      } catch { /* said without her voice */ }
+    }
+  }
+  /** Her line said (typed, and her voice ended): `talk` finishes, `idle` again; the bubble goes after 4 s. */
+  function compSaid(stay) {
+    if (comp.typeTimer || comp.voice) return;
+    if (comp.mood !== 'sulk' && !comp.busy && comp.clip?.loop && compAnim('talk')) {
+      const clip = comp.clip;
+      clip.loop = false;
+      clip.start = performance.now() - ((performance.now() - clip.start) % (1000 * clip.frames.length / clip.fps));
+      clip.onend = () => compIdle(false);
+    }
+    if (!stay) {
+      const say = comp.say;
+      comp.sayTimer = setTimeout(() => { if (comp.say === say) compHush(); }, 4000);
+    }
+  }
+
+  // ---- opening and closing, her moods
+
+  /** The panel opening: she is there at once, as her mood has her (or, sulking, only her bubble). */
+  async function compOpened() {
+    // (her pack already here: she is drawn at once, and the app asked after, in case it was changed or taken away)
+    const known = !!(comp.panel && comp.node && comp.node.parentElement === room);
+    if (!known && !(await compRefresh())) return;
+    if (!sideOpen()) return;
+    if (known) compRefresh();
+    const rules = comp.panel.rules || {};
+    const fast = 1000 * (rules.fast_s ?? 4);
+    const quick = 1000 * (rules.quick_s ?? 3);
+    const cool = 1000 * (rules.cooldown_s ?? 60);
+    const now = Date.now();
+    const m = compMemory();
+    let line = 'greetings';
+    if (m.sulkUntil && now < m.sulkUntil) {
+      comp.mood = 'sulk';
+      line = 'sulk';
+    } else if (m.sulkUntil) {
+      // the minute is over: herself again, and she says so
+      comp.mood = 'calm';
+      line = 'forgive';
+      m.sulkUntil = 0;
+      m.strikes = 0;
+    } else if (m.lastClose && now - m.lastClose < fast && m.lastOpen && m.lastClose - m.lastOpen < quick) {
+      // (closed quickly, and opened again at once: toggled -- one more step of her anger)
+      m.strikes = (m.strikes || 0) + 1;
+      if (m.strikes >= 2) {
+        comp.mood = 'sulk';
+        line = 'sulk';
+        m.sulkUntil = now + cool;
+        m.strikes = 0;
+      } else {
+        comp.mood = comp.panel.moods?.angry ? 'angry' : 'calm';
+        line = 'angry';
+      }
+    } else {
+      // (not toggled: you stopped -- she lets it go, calm again, however cross she was)
+      m.strikes = 0;
+      comp.mood = 'calm';
+    }
+    m.lastOpen = now;
+    compRemember(m);
+    comp.node.dataset.mood = comp.mood;
+    compStop();
+    compHush(true);
+    try {
+      comp.leaving?.pause();
+    } catch { /* gone */ }
+    comp.leaving = null;
+    compSize();
+    if (comp.mood === 'sulk') {
+      comp.node.classList.add('gone');
+      compDraw(null);
+      compIcon(true);
+      compSay(line, { fromLeft: true, stay: true });
+    } else {
+      compIcon(false);
+      comp.node.classList.remove('gone');
+      comp.node.classList.remove('fade');
+      // (her first frame decoded before she shows: never a blank panel, never a flash)
+      await compLoad(compAnim('idle'));
+      if (!sideOpen()) return;
+      compIdle(false);
+      setTimeout(() => sideOpen() && comp.mood !== 'sulk' && compSay(line), 250);
+      // her idle lines while you look at her: every idle_s, calm or angry, in turn -- not over another line or a click
+      clearInterval(comp.idleTimer);
+      comp.idleTimer = setInterval(() => {
+        if (!sideOpen() || comp.busy || comp.say || comp.mood === 'sulk') return;
+        compSay(comp.mood === 'angry' ? 'angryIdle' : 'idle');
+      }, 1000 * (comp.panel.rules?.idle_s || 90));
+    }
+    compPreload();
+  }
+
+  /**
+   * The panel closing: her `leave` from its first frame, riding along with the slide, which lasts as long as it
+   * (0.26 s to 0.6 s); she is gone after its last frame.  How long the slide is, for dock's closeSide.
+   */
+  function compClosing() {
+    clearInterval(comp.idleTimer);
+    comp.idleTimer = 0;
+    if (!comp.node || comp.node.parentElement !== room) return 0;
+    const m = compMemory();
+    m.lastClose = Date.now();
+    compRemember(m);
+    compHush();
+    if (comp.mood === 'sulk' || comp.node.classList.contains('gone')) return 0;
+    compLeaveVoice();
+    const leave = compAnim('leave');
+    compStop();
+    if (!leave) return 0;
+    comp.busy = 'leave';
+    compPlay(leave, { onend: () => { comp.busy = ''; compDraw(null); } });
+    return Math.max(0.26, Math.min(0.6, leave.frames.length / (leave.fps || 24)));
+  }
+
+  /**
+   * Her voice as the panel closes ("leave" lines; angry, "angryLeave", else "leave"): whatever she was saying cut off
+   * (compHush, just before), this alone -- no bubble, the panel going.
+   */
+  function compLeaveVoice() {
+    const kind = comp.mood === 'angry' && comp.panel?.lines?.angryLeave?.length ? 'angryLeave' : 'leave';
+    const line = compLine(kind);
+    if (!line) return;
+    const { file } = compWords(line);
+    if (!file) return;
+    try {
+      const audio = new Audio(compUrl(file));
+      const vol = (Number(comp.panel.look?.volume ?? 100) / 100) * (Number(line.vol ?? 100) / 100);
+      audio.volume = Math.max(0, Math.min(1, vol));
+      comp.leaving = audio;
+      audio.play().catch(() => {});
+    } catch { /* gone quietly */ }
+  }
+
+  // ---- her out-of-panel notifications
+
+  /**
+   * Today, as Sluka's Home has it, for her motivating lines' "when": whether anything was done yet (read, listened,
+   * Anki), and whether the day's goal is reached (Sluka 0.7.7's goals and its own test of them).  null if unknown --
+   * an older Sluka, say: then only her lines without a "when".
+   */
+  async function compToday() {
+    try {
+      const [{ KEY }, D, St, Sk] = await Promise.all([import('/lib/constants.js'), import('/dashboard/stats-data.js'),
+        import('/lib/stats.js'), import('/lib/streak.js')]);
+      const G = await import('/lib/goals.js').catch(() => null);
+      const store = await chrome.storage.local.get(KEY.settings);
+      const settings = store?.[KEY.settings] || {};
+      const lang = settings.activeLang || settings.activeLanguages?.[0];
+      if (!lang) return null;
+      D.invalidate?.();
+      const day = ((await D.dayMap(lang)) || {})[St.localDayKey()] || {};
+      let goals = null;
+      if (G?.goalsFrom) goals = G.goalsFrom(await chrome.storage.local.get(G.goalKeys(lang)), lang) || G.DEFAULT_GOALS;
+      else goals = settings.statsGoals?.[lang] || null;
+      const started = (Number(day.read) || 0) > 0 || (Number(day.listenedMs) || 0) > 0 || (Number(day.anki) || 0) > 0;
+      const met = goals && Sk.daySatisfies ? !!Sk.daySatisfies(day, goals, goals.rule || 'either') : null;
+      return { started, met };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Every rules.nudge_s (5 minutes), while the side panel is closed and Sluka's window is in front: her bubble out
+   * from the panel's edge, beside its handle -- a motivating line, then a taunting one, in turn (kept across pages).
+   * Never while she sulks.  Clicked, it goes; it goes by itself after a while.
+   */
+  async function compNudgeTick() {
+    // (the app asked again now and then: her switches may have changed in Settings)
+    if (!sideOpen() && Date.now() - (comp.askedAt || 0) > 60000) {
+      comp.askedAt = Date.now();
+      await compRefresh();
+    }
+    const s = comp.state;
+    if (!COMPANION || !s?.on || !s.shown || !s.notify || !comp.panel) return;
+    if (sideOpen() || document.visibilityState !== 'visible' || comp.nudge) return;
+    const m = compMemory();
+    const now = Date.now();
+    const every = 1000 * (comp.panel.rules?.nudge_s || 300);
+    if (!m.nudgeAt) {
+      m.nudgeAt = now;
+      compRemember(m);
+      return;
+    }
+    if (now - m.nudgeAt < every || (m.sulkUntil && now < m.sulkUntil)) return;
+    const kind = m.nudgeKind === 'motivate' ? 'taunt' : 'motivate';
+    let line = null;
+    if (kind === 'motivate') {
+      const today = await compToday();
+      line = compLine('motivate', (l) => !l.when || (today && (
+        (l.when === 'goalUnmet' && today.met === false)
+        || (l.when === 'notStarted' && !today.started)
+        || (l.when === 'started' && today.started))));
+    } else line = compLine('taunt');
+    m.nudgeAt = now;
+    m.nudgeKind = kind;
+    compRemember(m);
+    if (line) compNudge(line, kind);
+  }
+
+  function compNudge(line, kind) {
+    const { text, file, lang } = compWords(line);
+    const look = comp.panel.look?.bubble || {};
+    const typed = el('span', { class: 'tx' });
+    const plate = el('div', { class: 'plate' }, typed, el('span', { class: 'ghost', text }));
+    const say = el('div', { class: 'say nudge', role: 'status', 'data-kind': kind, title: 'Click to close' },
+      el('div', { class: 'flt' }, el('div', { class: 'l1' }), el('div', { class: 'l2' }), plate));
+    for (const key of ['paper', 'ink', 'edge', 'accent']) if (look[key]) say.style.setProperty(`--${key}`, look[key]);
+    say.lang = lang;
+    const r = handle.getBoundingClientRect();
+    const fromRight = r.left > innerWidth / 2;
+    say.classList.toggle('from-right', fromRight);
+    say.style.top = `${Math.max(12, Math.min(innerHeight - 140, r.top + r.height / 2 - 40))}px`;
+    if (fromRight) say.style.right = `${Math.max(8, innerWidth - r.left + 10)}px`;
+    else say.style.left = `${Math.max(8, r.right + 10)}px`;
+    const gone = () => {
+      if (comp.nudge !== say) return;
+      comp.nudge = null;
+      say.classList.add('out');
+      setTimeout(() => say.remove(), 360);
+    };
+    say.addEventListener('click', gone);
+    root.append(say);
+    comp.nudge = say;
+    const chars = [...text];
+    let n = 0;
+    const timer = setInterval(() => {
+      n += 1;
+      typed.textContent = chars.slice(0, n).join('');
+      plate.lastChild.textContent = chars.slice(n).join('');
+      if (n >= chars.length) clearInterval(timer);
+    }, 34);
+    if (file) {
+      try {
+        const audio = new Audio(compUrl(file));
+        audio.volume = Math.max(0, Math.min(1, (Number(comp.panel.look?.volume ?? 100) / 100) * (Number(line.vol ?? 100) / 100)));
+        audio.play().catch(() => {});
+      } catch { /* quietly */ }
+    }
+    setTimeout(gone, Math.max(7000, chars.length * 34 + 5000));
+  }
+
+  /** Sluka's icon in the room while she sulks (as the room has it without her), behind her bubble; or away again. */
+  function compIcon(on) {
+    comp.node.querySelector('.comp-icon')?.remove();
+    if (!on) return;
+    const icon = locked ? locked.cloneNode(true) : el('div', {}, slukaIcon());
+    icon.classList.add('comp-icon');
+    icon.classList.remove('fading');
+    icon.removeAttribute('id');
+    for (const n of icon.querySelectorAll('[id]')) n.removeAttribute('id');
+    comp.node.prepend(icon);
+  }
+
+  function compCanInteract() {
+    return comp.mood === 'calm' && !comp.busy && !!comp.panel?.animations?.interact && sideOpen();
+  }
+  /** Clicked on her: `interact`, held, and back again to where she was; a line, if she has any for it. */
+  function compInteract() {
+    if (!compCanInteract()) return;
+    const anim = comp.panel.animations.interact;
+    const hold = comp.panel.interact?.hold_ms ?? 2000;
+    const backFps = comp.panel.interact?.back_fps || anim.fps;
+    comp.busy = 'interact';
+    comp.canvas.classList.remove('at-her');
+    compHush();
+    const held = comp.panel.animations.interactHold;
+    compPlay(anim, {
+      onend: () => {
+        // (held: her "interactHold" looping -- talking in the pose -- if she has one; her last frame, else)
+        if (held && comp.busy === 'interact') compPlay(held, { loop: true });
+        comp.holdTimer = setTimeout(() => {
+          if (comp.busy !== 'interact') return;
+          compPlay(anim, { back: true, fps: backFps, onend: () => { if (comp.busy === 'interact') compIdle(false); } });
+        }, hold);
+      },
+    });
+    setTimeout(() => { if (comp.busy === 'interact') compSay('interact'); }, 200);
+  }
+
   function openSide() {
     if (!edge) return;
     side.dataset.theme = pageIsDark() ? 'dark' : 'light';
     for (const node of [side, panel, ui?.karaView, socView]) paint(node);
+    edge.style.transitionDuration = '';
+    edge.style.transitionTimingFunction = '';
+    side.style.transitionDelay = '';
     edge.classList.add('open');
+    if (COMPANION) {
+      comp.nudge?.click();
+      compOpened();
+    }
     handle.setAttribute('aria-expanded', 'true');
     handle.title = 'Close the side panel';
     if (view === 'home') setTimeout(() => (subButton || gameButton)?.focus({ preventScroll: true }), 0);
@@ -3828,6 +4520,21 @@
     if (!edge) return;
     hideBubble();
     if (view !== 'home') showView('home');
+    // Her leave, and the slide as long as it (her pack's; 0.26 s without her)
+    const slide = COMPANION && view === 'home' ? compClosing() : 0;
+    if (slide) {
+      // (slow at first, so her reaction is seen as the panel starts to go, then shoved off: faster and faster)
+      edge.style.transitionDuration = `${slide}s`;
+      edge.style.transitionTimingFunction = 'cubic-bezier(.45, .05, .75, .25)';
+      side.style.transitionDelay = `${slide}s, 0s`;
+      clearTimeout(comp.slideTimer);
+      comp.slideTimer = setTimeout(() => {
+        if (sideOpen()) return;
+        edge.style.transitionDuration = '';
+        edge.style.transitionTimingFunction = '';
+        side.style.transitionDelay = '';
+      }, slide * 1000 + 50);
+    }
     edge.classList.remove('open');
     handle.setAttribute('aria-expanded', 'false');
     handle.title = 'Sluka Desktop: the floating subtitles, game text, karaoke';
@@ -5607,6 +6314,12 @@
     showBar(barOn);
     showKara(karaOn);
     loadBars();
+    // (her pictures ready before the panel first opens: a moment after the page, never in its way)
+    if (COMPANION) {
+      setTimeout(compEarly, 600);
+      // (her out-of-panel notifications: looked at every few seconds, said every rules.nudge_s)
+      comp.nudgeTimer = setInterval(() => { compNudgeTick().catch(() => {}); }, 3000);
+    }
     showSocial(socialOn);
     refreshBar();
     if (GAMES) {

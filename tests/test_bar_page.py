@@ -804,3 +804,52 @@ def test_more_than_one_bar_each_with_its_mark(browser, site):
     first.evaluate("() => globalThis.__push({ t: 'set', state: { n: 1, count: 1 } })")
     first.wait_for_function("() => document.getElementById('mark').hidden")
     assert not errors and not errors1 and not errors3, (errors, errors1, errors3)
+
+
+def test_the_panel_is_as_compact_as_sluka_s_popup(browser, site):
+    """As Sluka's popup on a page (a user found the panel far longer): half the screen at most (288 px at least), its
+    meanings scrolled within; and the size chosen in Settings → Appearance → Word panel → Size, as the engine tells it,
+    scales it as Sluka scales its popup (Très grand ×1.3), still within half the screen and over its word.  A game
+    controller's taller panel keeps all the room beside the line."""
+    def opened(scale=None):
+        context = browser.new_context(viewport={"width": 1536, "height": 864})
+        if scale:
+            context.add_init_script(f"globalThis.__panelScale = {scale}")
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{site}/test.html")
+        page.wait_for_function("() => !document.getElementById('bar').hidden && globalThis.__shapes.length > 0")
+        say_line(page)
+        page.locator(".cc .w", has_text="運命").click()
+        page.wait_for_selector("#panel:not([hidden])")
+        placed = page.locator("#panel").bounding_box()
+        # (its meanings made long, as a word with many senses has them)
+        page.evaluate("""() => { const ol = document.querySelector('#panel .defs ol'); const li = ol.querySelector('li');
+          for (let i = 0; i < 40; i++) ol.append(li.cloneNode(true)); }""")
+        return page, errors, placed
+
+    page, errors, placed = opened()
+    half = 864 * 0.5
+    box = page.locator("#panel").bounding_box()
+    assert page.eval_on_selector("#panel", "(n) => n.style.getPropertyValue('--panel-max')") == f"{int(half)}px"
+    assert box["height"] <= half + 1
+    room = int(page.eval_on_selector("#panel", "(n) => n.style.getPropertyValue('--panel-room')")[:-2])
+    assert room > half
+    # The controller's taller panel: all the room.
+    page.eval_on_selector("#panel", "(n) => n.classList.add('tall')")
+    assert page.locator("#panel").bounding_box()["height"] == pytest.approx(room, abs=2)
+    assert not errors, errors
+
+    page, errors, placed = opened(1.3)
+    # Placed over its word, scaled.
+    w = page.locator(".cc .w", has_text="運命").bounding_box()
+    b = page.locator("#cc").bounding_box()
+    assert placed["width"] == pytest.approx(360 * 1.3, abs=2)
+    assert placed["y"] + placed["height"] <= b["y"] - 7 or placed["y"] >= b["y"] + b["height"]
+    assert placed["x"] <= w["x"] + w["width"] and placed["x"] + placed["width"] >= w["x"]
+    # Long, still within half the screen.
+    box = page.locator("#panel").bounding_box()
+    assert box["height"] <= half + 1
+    assert page.eval_on_selector("#panel", "(n) => n.style.getPropertyValue('--panel-max')") == f"{int(half / 1.3)}px"
+    assert not errors, errors

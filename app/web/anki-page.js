@@ -291,13 +291,40 @@
     };
     let origin = '';
     let shownOn = false;
+    // Where the pack is read from: Anki's own address, the add-on's theme folder (a link to the app's packs, made by the
+    // app: Anki's review screen may read nothing from another address); the app's address only where that is not there.
+    const fromAnki = new Map();
+    const told = new Set();
+    const trouble = (text) => {
+      if (told.has(text)) return;
+      told.add(text);
+      out({ t: 'log', level: 'warning', client, text: `Theme pack in Anki: ${text}` });
+    };
     const pack = new mod.ThemePack({
       api: async () => {
         const state = await remote.call('theme', {});
-        if (state && typeof state.origin === 'string') origin = state.origin;
+        if (!state || !state.on) return state;
+        const dir = typeof state.dir === 'string' && /^pack-[\w-]+$/.test(state.dir) ? state.dir : '';
+        if (dir && !fromAnki.has(dir)) {
+          let here = false;
+          try {
+            here = (await fetch(`${root}theme/${dir}/theme.css`, { cache: 'no-store' })).ok;
+          } catch { /* not here */ }
+          fromAnki.set(dir, here);
+          if (!here) trouble(`not in the add-on's theme folder (${root}theme/${dir}/): read from the app instead -- restart Sluka Desktop, then Anki`);
+        }
+        if (dir && fromAnki.get(dir)) {
+          origin = '';
+          pack.origin = '';
+          pack.rebase = (css, s) => css.split(`url("/__sluka__/theme/${s.rev}/`).join(`url("${root}theme/${dir}/`);
+          return { ...state, base: `${root}theme/${dir}/` };
+        }
+        if (typeof state.origin === 'string') origin = state.origin;
         pack.origin = origin;
+        pack.rebase = null;
         return state;
       },
+      trouble,
       elements: () => {
         const panel = popRoot && popRoot.querySelector('.panel');
         return panel ? [panel] : [];
@@ -308,7 +335,7 @@
         // (said in the app's log, so a pack that does not show here can be told from one that is not asked for)
         if (on !== shownOn) {
           shownOn = on;
-          out({ t: 'log', level: 'info', client, text: on ? `Theme pack on Sluka's popup in Anki: ${pack.state.name || '?'}` : 'Theme pack off in Anki' });
+          out({ t: 'log', level: 'info', client, text: on ? `Theme pack on Sluka's popup in Anki: ${pack.state.name || '?'} (from ${String(pack.state.base || '').startsWith(root) ? 'the add-on' : 'the app'})` : 'Theme pack off in Anki' });
         }
         const own = userSheet();
         if (own) {

@@ -41,8 +41,12 @@
       const text = span ? [...span.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('') : '';
       return text.trim();
     };
-    const names = () => (slukaNames
-      ? Object.fromEntries(BUTTONS.map((b) => [b, rowName(b) || L.NAME_SETS[L.namesOf(stored)][b]]))
+    // (with Sluka 0.7.7 on, "sluka" -- as its own Controller choice names them, its two kinds -- unless a kind of
+    // the app's own is chosen here: Xbox, Nintendo or PlayStation, which Sluka's choice does not have)
+    const SLUKA_KIND = 'sluka';
+    const namesKind = () => (slukaNames && (!stored.names || stored.names === SLUKA_KIND) ? SLUKA_KIND : L.namesOf(stored));
+    const names = () => (namesKind() === SLUKA_KIND
+      ? Object.fromEntries(BUTTONS.map((b) => [b, rowName(b) || L.NAME_SETS[L.DEFAULT_NAMES][b]]))
       : L.NAME_SETS[L.namesOf(stored)]);
     // The actions a row may have, where Sluka's rows have no list of them to copy (0.7.7 on): its "With SlukaCC on"
     // layout's, grouped and named as Sluka shows them.
@@ -99,6 +103,7 @@
     });
 
     const showing = () => mine.checked;
+    let namesField = null;
     // (Sluka 0.7.7 on: its reset of the layout shown and its note on it are for its own layouts)
     const theirs = ['padResetLayout', 'padLayoutNote'].map((id) => document.getElementById(id)).filter(Boolean);
     function show() {
@@ -113,10 +118,12 @@
       own.hidden = !on;
       hint.hidden = !on;
       back.hidden = !on;
+      // (with Sluka 0.7.7 on, the names picker is for the app's tab: shown with it)
+      if (namesField && slukaNames) namesField.hidden = !on;
       if (on) drawOwn();
     }
-    mine.addEventListener('change', show);
-    for (const input of layouts.querySelectorAll('input')) if (input !== mine) input.addEventListener('change', show);
+    // (on the group, not each choice: Sluka 0.7.7 may draw its choices after this, a moment later)
+    layouts.addEventListener('change', (e) => { if (e.target?.name === mine.name) show(); });
 
     const holdTab = () => Number(holdTabs.querySelector('input:checked')?.value || 0);
     const holdOf = (slot) => document.getElementById(`padHold${slot}`)?.value || '';
@@ -174,14 +181,39 @@
         row.append(name, select);
         return row;
       }));
+      // Sluka mode, the app's own (pad.py): View and Menu pressed together hand the controller to the floating
+      // subtitles, and back to the game.  Not in any layout -- it is always there -- so named here, as a row of its own.
+      if (!tab) {
+        const n = names();
+        const row = document.createElement('div');
+        row.className = 'keyrow pad-row sluka-pad-chord';
+        row.id = 'slukaPadChord';
+        const name = document.createElement('span');
+        name.textContent = `${n.select} + ${n.start}`;
+        const note = document.createElement('em');
+        note.className = 'pad-only';
+        note.textContent = 'together';
+        name.append(' ', note);
+        const what = document.createElement('span');
+        what.className = 'sluka-pad-chord-what';
+        what.textContent = 'Sluka mode: the floating subtitles take the controller, or give it back to the game';
+        what.title = 'Always this pair, pressed together (neither is sent on). The bar shows “🎮 Sluka mode” while it is on.';
+        // (as wide as the rows' lists, and wrapping: Sluka's look, muted)
+        Object.assign(what.style, { flex: '0 1 360px', maxWidth: '360px', whiteSpace: 'normal', textAlign: 'left',
+          fontSize: '13px', lineHeight: '1.35', opacity: '.8', marginLeft: 'auto' });
+        Object.assign(row.style, { display: 'flex', alignItems: 'center', gap: '12px' });
+        row.append(name, what);
+        own.append(row);
+      }
     }
 
     // ---- the names the buttons go by
     const field = document.createElement('div');
+    namesField = field;
     field.className = 'field sluka-pad-names';
     field.innerHTML = '<span class="label" id="slukaPadNamesLabel">Button names</span>' +
       '<div class="segmented" id="slukaPadNames" role="radiogroup" aria-labelledby="slukaPadNamesLabel">' +
-      L.NAME_KINDS.map(([v, label]) => `<label class="seg"><input type="radio" name="slukaPadNames" value="${v}" />${label}</label>`).join('') +
+      (slukaNames ? [[SLUKA_KIND, 'As Sluka’s Controller choice']] : []).concat(L.NAME_KINDS).map(([v, label]) => `<label class="seg"><input type="radio" name="slukaPadNames" value="${v}" />${label}</label>`).join('') +
       '</div>';
     // Tried by hand, on Windows: said where the controller is set up.
     const tested = document.createElement('p');
@@ -190,9 +222,18 @@
     tested.textContent = '✅ Tested with an 8BitDo Ultimate 2 (X-input mode), in mpv and over a Steam game.';
     field.append(tested);
     status.before(field);
-    if (slukaNames) field.hidden = true;
+    // (with Sluka 0.7.7 on: for the app's tab alone -- Sluka's own tabs keep its own Controller choice's names)
+    if (slukaNames) {
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.id = 'slukaPadNamesHint';
+      hint.textContent = 'For the “mpv and the bar” tab. Sluka’s own Controller choice has 8BitDo and Xbox; '
+        + 'PlayStation and Nintendo names are here.';
+      field.querySelector('.segmented').after(hint);
+      field.hidden = !showing();
+    }
     const pickNames = () => {
-      for (const input of field.querySelectorAll('input')) input.checked = input.value === L.namesOf(stored);
+      for (const input of field.querySelectorAll('input')) input.checked = input.value === namesKind();
     };
     pickNames();
     for (const input of field.querySelectorAll('input')) {

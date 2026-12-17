@@ -210,6 +210,7 @@ function scopedCss(text) {
 function adoptLook(l) {
   if (!l || typeof l !== 'object') return;
   setPopupCss(l.popup_css);
+  if (Number.isFinite(l.panel_scale)) panelScale = Math.min(2, Math.max(0.5, l.panel_scale));
   for (const k of ['hover_delay']) if (Number.isFinite(l[k])) look[k] = l[k];
   for (const k of ['font_lang', 'theme']) if (typeof l[k] === 'string') look[k] = l[k];
   if (l.fonts && typeof l.fonts === 'object') {
@@ -1291,16 +1292,32 @@ function onAnki(m) {
 }
 
 /** Beside the word, as near as the game's window lets it be: over it, else under it; beside a column of vertical text. */
+/**
+ * The word panel's size (Settings → Appearance → Word panel → Size): the panel, and the card that previews a word, scaled
+ * as Sluka scales its popup -- about the top left corner, the one it is placed by.  And how tall the panel may be: as
+ * Sluka's popup on a page, half the screen at most (288 px at least), within the room beside the line; all that room
+ * where it is asked for (a game controller's taller panel, a theme pack's large talk display).
+ */
+let panelScale = 1;
+function sized(node, isPanel, room) {
+  const s = panelScale;
+  node.style.transformOrigin = '0 0';
+  node.style.transform = s === 1 ? '' : `scale(${s})`;
+  if (isPanel) {
+    const most = Math.min(room, Math.max(innerHeight * 0.5, 288));
+    node.style.setProperty('--panel-max', `${Math.floor(Math.max(180, most) / s)}px`);
+    node.style.setProperty('--panel-room', `${Math.floor(Math.max(180, room) / s)}px`);
+  }
+  return s === 1 ? '' : ` scale(${s})`;
+}
+
 function placeBy(node, word, isPanel) {
   const vw = innerWidth;
   const vh = innerHeight;
   const w = word.getBoundingClientRect();
   // What a theme pack draws past the box (corner bars) is kept off the word and in the window too.
   const [ol, ot, or, ob] = themePack.overhang(node);
-  if (isPanel) {
-    const room = Math.max(w.top - 16 - ot - ob, vh - w.bottom - 16 - ot - ob);
-    node.style.setProperty('--panel-max', `${Math.max(180, Math.floor(Math.min(room, vh - 16)))}px`);
-  }
+  const scaled = sized(node, isPanel, Math.min(Math.max(w.top - 16 - ot - ob, vh - w.bottom - 16 - ot - ob), vh - 16));
   const r = node.getBoundingClientRect();
   const vertical = !!word.parentElement?.classList.contains('v');
   let x;
@@ -1316,7 +1333,7 @@ function placeBy(node, word, isPanel) {
       y = under + r.height + ob <= vh - 8 ? under : Math.max(8 + ot, vh - r.height - 8 - ob);
     }
   }
-  node.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  node.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)${scaled}`;
 }
 
 function showCard() {

@@ -104,18 +104,18 @@ class _Source:
         return data
 
     @classmethod
-    def folder(cls, root: str) -> "_Source":
+    def folder(cls, root: str, marker: str = "pack.json") -> "_Source":
         source = cls()
         root = os.path.realpath(root)
         if not os.path.isdir(root):
             raise PackError("That is not a folder.")
-        if not os.path.isfile(os.path.join(root, "pack.json")):
+        if not os.path.isfile(os.path.join(root, marker)):
             # A folder holding one pack (out/packs, or a zip unpacked into a folder of its name)
             inner = [e for e in os.scandir(root) if e.is_dir(follow_symlinks=False)
-                     and os.path.isfile(os.path.join(e.path, "pack.json"))]
+                     and os.path.isfile(os.path.join(e.path, marker))]
             if len(inner) != 1:
-                raise PackError("No pack.json in that folder: choose the pack's own folder (out/packs/<theme> in "
-                                "Sluka Theme Studio).")
+                raise PackError(f"No {marker} in that folder: choose the pack's own folder"
+                                + (" (out/packs/<theme> in Sluka Theme Studio)." if marker == "pack.json" else "."))
             root = os.path.realpath(inner[0].path)
         for here, dirs, files in os.walk(root, followlinks=False):
             dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(here, d))]
@@ -141,7 +141,7 @@ class _Source:
         return source
 
     @classmethod
-    def zipped(cls, data: bytes) -> "_Source":
+    def zipped(cls, data: bytes, marker: str = "pack.json") -> "_Source":
         source = cls()
         try:
             archive = zipfile.ZipFile(io.BytesIO(data))
@@ -151,10 +151,11 @@ class _Source:
                  and stat.S_IFMT(i.external_attr >> 16) != stat.S_IFLNK]
         names = [i.filename.replace("\\", "/") for i in infos]
         prefix = ""
-        if "pack.json" not in names:
-            tops = {n.split("/", 1)[0] for n in names if n.endswith("/pack.json") and n.count("/") == 1}
+        if marker not in names:
+            tops = {n.split("/", 1)[0] for n in names if n.endswith("/" + marker) and n.count("/") == 1}
             if len(tops) != 1:
-                raise PackError("No pack.json in that zip: zip the pack's own folder (out/packs/<theme>).")
+                raise PackError(f"No {marker} in that zip: zip the pack's own folder"
+                                + (" (out/packs/<theme>)." if marker == "pack.json" else "."))
             prefix = tops.pop() + "/"
         chosen: dict[str, zipfile.ZipInfo] = {}
         for info, name in zip(infos, names):
@@ -379,8 +380,11 @@ class Themes:
     def state_for(self, origin: str) -> dict:
         """What is on, as a page outside the app is told it (Anki's review screen): its files at the app's own address."""
         state = self.state()
-        if state.get("on") and origin:
-            state = {**state, "base": f"{origin}{state['base']}", "origin": origin}
+        if state.get("on"):
+            # (and its folder's name, as the Anki add-on has it, linked or copied: Anki reads it from its own address)
+            state = {**state, "dir": f"pack-{state['rev']}"}
+            if origin:
+                state = {**state, "base": f"{origin}{state['base']}", "origin": origin}
         return state
 
     # ---- the calls (Desktop themes', and the pages')

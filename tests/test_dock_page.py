@@ -35,6 +35,9 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8"><script src="/stub.js
 <main style="padding:80px 40px">今日は友達と映画を見に行きます。</main></body></html>"""
 
 
+#: Her panel pack, served at /__sluka__/companion/abcdef123456/ (the companion tests set it).
+COMPANION_PACK = None
+
 #: Sluka social's server stood in for (socialpreview.py, the real one), one for each page that asks: by its ?room=.
 PREVIEWS: dict = {}
 ME = {"name": "Akira", "level": 57, "exp": 6_123_456, "ranked": True,
@@ -85,6 +88,12 @@ class Site(http.server.SimpleHTTPRequestHandler):
             return self._send(body.encode("utf-8"), "text/html; charset=utf-8")
         if path == "/stub.js":
             return self._send(STUB.read_bytes(), "text/javascript")
+        if path.startswith("/__sluka__/companion/abcdef123456/") and COMPANION_PACK:
+            file = COMPANION_PACK / path[len("/__sluka__/companion/abcdef123456/"):]
+            if file.is_file():
+                kind = "application/json" if file.suffix == ".json" else "image/webp" if file.suffix == ".webp" else "image/png"
+                return self._send(file.read_bytes(), kind)
+            return self.send_error(404)
         if path.startswith("/__sluka__/"):
             file = WEB / path[len("/__sluka__/"):]
             if file.is_file():
@@ -115,8 +124,10 @@ def browser():
         chrome.close()
 
 
-def open_page(browser, site, query=""):
+def open_page(browser, site, query="", init=""):
     context = browser.new_context(viewport={"width": 1100, "height": 760})
+    if init:
+        context.add_init_script(init)
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))

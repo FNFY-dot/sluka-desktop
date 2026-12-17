@@ -174,20 +174,35 @@
       + 'folder in out/packs, or that folder zipped). It is copied into Sluka Desktop’s data and is on only while you keep '
       + 'it; while it is on, it is those panels’ theme, in place of the popup style above. A pack’s own scripts are never '
       + 'run: Sluka Desktop plays her animations itself.' }),
-    body,
-    // (only where Sluka has page styles: 0.7.7 on)
-    page ? pageSwitches() : null);
+    body);
     after.after(card);
+    settle();
     draw();
     load();
     return true;
   }
 
-  if (!place()) {
-    const watch = new MutationObserver(() => {
-      if (place()) watch.disconnect();
-    });
-    watch.observe(document.documentElement, { childList: true, subtree: true });
-    addEventListener('DOMContentLoaded', () => { if (place()) watch.disconnect(); }, { once: true });
+  /** Where Sluka has page styles (0.7.7 on): this card after its Page style card, and the two switches in it -- also
+   * when that card comes in after this one was placed. */
+  function settle() {
+    const page = document.getElementById('pageStyleCard');
+    if (!card?.isConnected || !page) return false;
+    if (page.parentElement === card.parentElement && card.previousElementSibling !== page) page.after(card);
+    if (!card.querySelector('.desk-page-style')) card.append(pageSwitches());
+    return true;
   }
+
+  // Placed once Sluka's page is all there (its Page style card comes after Popup style in it), and kept so for a while
+  // after, should Sluka draw its cards later.
+  function start() {
+    const watch = new MutationObserver(() => {
+      if (place() && settle()) watch.disconnect();
+    });
+    if (!(place() && settle())) {
+      watch.observe(document.documentElement, { childList: true, subtree: true });
+      setTimeout(() => watch.disconnect(), 20000);
+    }
+  }
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 })();

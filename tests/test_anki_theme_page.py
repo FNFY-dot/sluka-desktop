@@ -9,6 +9,7 @@ Skipped where there is no Chrome and Playwright to drive it.
 from __future__ import annotations
 
 import functools
+import mimetypes
 import http.server
 import json
 import os
@@ -95,6 +96,8 @@ class Anki(http.server.SimpleHTTPRequestHandler):
     """Anki's little server: the review screen, and the add-on's web/ (the app's scripts) and ext/ (Sluka's files)."""
 
     ext: Path = None
+    # (the add-on's theme/: the app's packs, linked in by the app (0.23.0); None: an add-on without it)
+    theme: Path = None
 
     def log_message(self, *args):
         pass
@@ -103,11 +106,15 @@ class Anki(http.server.SimpleHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/review.html":
             return self._send(REVIEW.encode(), "text/html; charset=utf-8")
-        for prefix, root in (("/_addons/sluka_desktop/web/", WEB), ("/_addons/sluka_desktop/ext/", self.ext)):
-            if path.startswith(prefix):
+        for prefix, root in (("/_addons/sluka_desktop/web/", WEB), ("/_addons/sluka_desktop/ext/", self.ext),
+                             ("/_addons/sluka_desktop/theme/", self.theme)):
+            if root is not None and path.startswith(prefix):
                 f = root / path[len(prefix):]
                 if f.is_file():
-                    return self._send(f.read_bytes(), "text/javascript")
+                    kind = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+                    if f.suffix == ".js":
+                        kind = "text/javascript"
+                    return self._send(f.read_bytes(), kind)
         self.send_error(404)
 
     def _send(self, body, kind):
@@ -159,6 +166,7 @@ def anki(tmp_path):
     (ext / "lib" / "stats.js").write_text(STATS)
     (ext / "dashboard" / "stats-data.js").write_text(STATS_DATA)
     Anki.ext = ext
+    Anki.theme = None
     t = themes.Themes(tmp_path / "data")
     t.put_folder(str(P.talk_pack(tmp_path / "packs" / "talk", big=False)))
     App.themes = t
@@ -246,3 +254,65 @@ def test_the_pack_s_pictures_are_the_review_screen_s_to_read_and_no_other_site_s
     assert t.serve(rel, req("http://localhost:8765")).headers["Access-Control-Allow-Origin"] == "http://localhost:8765"
     for other in ("https://evil.example", "http://127.0.0.1.evil.example", "null", ""):
         assert "Access-Control-Allow-Origin" not in t.serve(rel, req(other)).headers, other
+
+
+def test_the_pack_read_from_anki_s_own_address(anki, tmp_path):
+    """Anki's review screen may read nothing from another address (as a user's did, so that the pack never came on): the
+    pack is read from the add-on's theme folder -- the app's packs, linked in by the app -- at Anki's own address, its
+    CSS's pictures there too; the app's address not needed at all; the app's log told where it came from."""
+    anki_site, app_site, t = anki
+    Anki.theme = t.folder
+    App.themes = None                                     # (the app's address: nothing to be had from it)
+    state = t.state_for(app_site)
+    assert state["dir"] == f"pack-{state['rev']}"
+    try:
+        with playwright.sync_playwright() as p:
+            chrome = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+            page = chrome.new_page(viewport={"width": 1100, "height": 760})
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.add_init_script("globalThis.__themeState = " + json.dumps(state)
+                                 + "; globalThis.Audio = function () { return { play: () => Promise.resolve(), pause() {}, addEventListener() {} }; };")
+            page.goto(f"{anki_site}/review.html")
+            root = "document.getElementById('llr-host').shadowRoot"
+            page.wait_for_function("() => document.getElementById('llr-host')?.shadowRoot.getElementById('pack-style')", timeout=15000)
+            here = f"{anki_site}/_addons/sluka_desktop/theme/{state['dir']}/"
+            css = page.evaluate(f"() => {root}.getElementById('pack-style').textContent")
+            assert f'url("{here}img/main-body.png")' in css and "/__sluka__/theme/" not in css
+            panel = f"{root}.querySelector('.panel')"
+            page.evaluate(f"() => {panel}.setAttribute('data-show', '')")
+            page.wait_for_function(f"() => {panel}.querySelector('.n-figure')?.dataset.frame", timeout=8000)
+            # (drawn: its pictures read from here -- the app's address has none to give)
+            assert page.evaluate(f"() => {panel}.querySelector('.n-figure').dataset.frame").startswith("img/")
+            assert page.evaluate(f"() => {panel}.classList.contains('n-drawn')")
+            page.wait_for_function(f"() => {panel}.querySelector(':scope > .n-talk-key')", timeout=5000)
+            said = [m.get("text", "") for m in page.evaluate("() => __out") if m.get("t") == "log"]
+            assert any("Theme pack on Sluka's popup in Anki" in x and "(from the add-on)" in x for x in said), said
+            assert not any(x.startswith("Theme pack in Anki:") for x in said), said
+            assert not errors, errors
+            chrome.close()
+    finally:
+        Anki.theme = None
+
+
+def test_the_app_puts_its_packs_where_anki_reads_them(tmp_path):
+    """The add-on's theme folder: a link to the app's packs (as Sluka's files are linked), made at each start; a pack put
+    in while the app runs is there through it at once."""
+    from sluka_desktop import install
+    from sluka_desktop.config import Config
+
+    config = Config(extension=tmp_path / "ext", data=tmp_path / "data")
+    config.ensure_dirs()
+    addon = tmp_path / "addons21" / "sluka_desktop"
+    addon.mkdir(parents=True)
+    done = install.put_anki_theme(config, addon, copying=False)
+    assert done and (addon / "theme").is_symlink() and (addon / "theme").resolve() == (config.data_dir / "theme").resolve()
+    assert install.put_anki_theme(config, addon, copying=False) == []        # (already so: nothing done)
+    t = themes.Themes(config.data_dir)
+    state = t.put_folder(str(P.make_pack(tmp_path / "packs" / "p")))
+    assert (addon / "theme" / f"pack-{state['rev']}" / "theme.css").is_file()
+    # Where Anki cannot follow a link (a Flatpak): copied, and kept in step.
+    flat = tmp_path / ".var" / "app" / "net.ankiweb.Anki" / "addons21" / "sluka_desktop"
+    flat.mkdir(parents=True)
+    install.put_anki_theme(config, flat)
+    assert not (flat / "theme").is_symlink() and (flat / "theme" / f"pack-{state['rev']}" / "theme.css").is_file()

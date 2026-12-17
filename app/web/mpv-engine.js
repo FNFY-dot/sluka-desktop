@@ -515,6 +515,8 @@ async function facesFor(how) {
 /** Your own style sheet for Sluka's popup (Settings → Appearance → Popup style: settings.popupCss, which Sluka keeps
  *  cleaned and under 200 KB); '' for Sluka's own look, or a Sluka without it. */
 const POPUP_CSS_MAX = 200 * 1024;
+/** Settings → Appearance → Word panel → Size, as Sluka scales its popup by it (lib/constants.js: small to xlarge). */
+const PANEL_SCALE = { small: 0.85, medium: 1, large: 1.15, xlarge: 1.3 };
 function popupCss() {
   const css = settings?.popupCss;
   return typeof css === 'string' && css.length <= POPUP_CSS_MAX ? css : '';
@@ -539,7 +541,11 @@ async function ready(player, { quiet = false } = {}) {
   }
   // Settings → Appearance → Popup style (Sluka 0.7.6 on), for the panels drawn as pages (the floating subtitles, Sluka
   // Vision); never for mpv, whose panel the script draws.
-  if (GAME_PLAYERS.has(kindOf(player))) how.popup_css = popupCss();
+  if (GAME_PLAYERS.has(kindOf(player))) {
+    how.popup_css = popupCss();
+    // And Settings → Appearance → Word panel → Size: the panel scaled as Sluka scales its popup.
+    how.panel_scale = PANEL_SCALE[settings?.panelSize] ?? 1;
+  }
   await send(player, { t: 'ready', v: PROTOCOL, lang: id, lang_name: name, quiet, look: how });
   // Its words loaded now, not on the first line of the film.
   language(id).catch(report);

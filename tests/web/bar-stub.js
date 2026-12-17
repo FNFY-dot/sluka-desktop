@@ -75,7 +75,9 @@
     }
     return {
       key, st: status.get(key) ?? 0, label: look.text.labels[status.get(key) ?? 0],
-      head: [{ t: key }], reading: [{ text: 'yomi' }], lead: 'a meaning', more: ['another'], senses: ['a meaning', 'another'],
+      head: [{ t: key }], reading: [{ text: 'yomi' }], lead: 'a meaning', more: ['another'],
+      // (globalThis.__manySenses: a word with that many meanings, as a long dictionary entry has them)
+      senses: globalThis.__manySenses ? Array.from({ length: globalThis.__manySenses }, (_, i) => `meaning number ${i + 1}, a long one to wrap`) : ['a meaning', 'another'],
       also: [{ head: 'うんめい', gloss: 'fate; destiny' }], rank: '1,234th most common', none: '',
       // (?mine: your own meaning, written in the panel, above the dictionary's)
       ...(params.has('mine') ? { mine: 'my own meaning' } : {}),
@@ -134,7 +136,7 @@
       const m = body.msg;
       setTimeout(() => {
         // (a popup style, Settings → Appearance → Popup style, where a test sets one before the page starts)
-        if (m.t === 'hello') engine({ t: 'ready', v: 2, lang: 'ja', lang_name: 'Japanese', quiet: true, look: globalThis.__popupCss ? { ...look, popup_css: globalThis.__popupCss } : look });
+        if (m.t === 'hello') engine({ t: 'ready', v: 2, lang: 'ja', lang_name: 'Japanese', quiet: true, look: { ...look, ...(globalThis.__popupCss ? { popup_css: globalThis.__popupCss } : {}), ...(globalThis.__panelScale ? { panel_scale: globalThis.__panelScale } : {}) } });
         else if (m.t === 'line') {
           const toks = tokens(m.text);
           engine({ t: 'tokens', id: m.id, toks });

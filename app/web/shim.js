@@ -1887,6 +1887,8 @@
 
   globalThis.__slukaShim = {
     context: me,
+    /** The app's address, as these pages reach it (its files at `${base}__sluka__/…`). */
+    base: BASE,
     peers,
     api,
     Event,
@@ -2007,6 +2009,13 @@
       themes.src = `${BASE}__sluka__/deskthemes.js`;
       themes.async = true;
       (document.head || document.documentElement).append(themes);
+    }
+    // Settings → Appearance → Sluka companion: a character of yours in the side panel (deskcompanion.js, companions.py).
+    if (BOOT.companion) {
+      const companion = document.createElement('script');
+      companion.src = `${BASE}__sluka__/deskcompanion.js`;
+      companion.async = true;
+      (document.head || document.documentElement).append(companion);
     }
   }
 

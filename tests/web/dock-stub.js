@@ -16,6 +16,8 @@
     // Sluka social's button: shown here unless ?socialbtn=no (the app hides it until Sluka social is released).
     social: query.get('socialbtn') !== 'no',
     barButton: query.get('corner') || 'bottom-left',
+    // Sluka companion (Windows in the app): ?companion=on (her pack in, shown) or =hidden (in, switched off)
+    companion: !!query.get('companion'),
     openShadow: true,
   };
   globalThis.__calls = [];
@@ -243,6 +245,11 @@
     api: async (name, body = {}) => {
       __calls.push([name, JSON.parse(JSON.stringify(body))]);
       switch (name) {
+        case 'companion/state':
+          return query.get('companion') === 'none' ? { on: false, shown: true }
+            : { on: true, shown: query.get('companion') !== 'hidden', notify: query.get('notify') === '1', lang: query.get('lang') || 'en', languages: ['en', 'ja', 'es'],
+              name: 'Test companion', rev: 'abcdef123456',
+              base: '/__sluka__/companion/abcdef123456/' };
         case 'bars/state':
           if (query.get('bars') === 'none') throw new Error('404');
           return barsState();

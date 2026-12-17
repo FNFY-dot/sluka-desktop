@@ -734,7 +734,56 @@ def put_anki_addon(config: Config, target: Path) -> tuple[list[str], str]:
                 changed.append(f"ext/ ({copied} files copied{why})")
     except OSError as err:
         return changed, f"could not link Sluka's files into {target}: {err}"
+    try:
+        changed += put_anki_theme(config, target, copying)
+    except OSError as err:
+        return changed, f"could not put the theme pack into {target}: {err}"
     return changed, ""
+
+
+def put_anki_theme(config: Config, target: Path, copying: bool | None = None) -> list[str]:
+    """The theme packs (Desktop themes, themes.py: the app's data/theme) where Anki's review screen can read them from its
+    own address, as it reads Sluka's files (0.23.0): ``theme`` in the add-on, a link to them -- or, where Anki cannot follow
+    a link (a Flatpak) or none can be made, the pack in it copied.  What was done."""
+    source = config.data_dir / "theme"
+    source.mkdir(parents=True, exist_ok=True)
+    theme = target / "theme"
+    if copying is None:
+        sandboxed = ".var/app/" in str(target).replace("\\", "/")
+        copying = sandboxed or config.anki_copy or (theme.is_dir() and not _is_link(theme))
+    if not copying:
+        if _is_link(theme) and _leads_to(theme, source):
+            return []
+        if _is_link(theme):
+            _remove_link(theme)
+        if not theme.exists():
+            try:
+                _make_link(source, theme)
+                return [f"theme -> {source}"]
+            except OSError:
+                if not WINDOWS:
+                    raise
+    if _is_link(theme):
+        _remove_link(theme)
+    copied = _mirror(source, theme)
+    # (packs taken away there, taken away here)
+    if theme.is_dir():
+        for old in theme.iterdir():
+            if old.is_dir() and old.name.startswith("pack-") and not (source / old.name).is_dir():
+                shutil.rmtree(old, ignore_errors=True)
+    return [f"theme/ ({copied} files copied)"] if copied else []
+
+
+def refresh_anki_theme(config: Config) -> None:
+    """A pack put in or taken away while the app runs: in each Anki add-on where the packs are copied, not linked, the copy
+    kept in step (a link needs nothing)."""
+    for folder in config.anki_addons:
+        if not folder.is_dir():
+            continue
+        try:
+            put_anki_theme(config, folder)
+        except OSError:
+            continue
 
 
 def refresh_anki(config: Config) -> list[str]:

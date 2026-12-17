@@ -573,7 +573,8 @@ def start() -> None:
     if not os.path.exists(os.path.join(HERE, "ext", "manifest.json")):
         note("Sluka's own files are not linked here (ext/): run  ./sluka install-anki  in the Sluka Desktop folder")
     try:
-        mw.addonManager.setWebExports(__name__, r"(web|ext)/.*")
+        # (theme: the app's theme packs, linked or copied in by the app, read by Sluka's popup here from Anki's own address)
+        mw.addonManager.setWebExports(__name__, r"(web|ext|theme)/.*")
     except Exception as err:
         note(f"this Anki does not let an add-on hand files to its pages: {err}")
         return

@@ -186,12 +186,16 @@ function partsOf(value) {
  *   pack.overhang(node)       -- how far the theme draws past the node's box: [left, top, right, bottom]
  */
 export class ThemePack {
-  constructor({ api, elements, onChange, scope, today, sheetIn, origin }) {
+  constructor({ api, elements, onChange, scope, today, sheetIn, origin, rebase, trouble }) {
     this.api = api;
     /** Where the pack's sheet goes: the page's head, or (Anki's review screen) Sluka's popup's own shadow root. */
     this.sheetIn = sheetIn || (() => document.head);
     /** The app's own address, where the page is not the app's (Anki's): the pack's files are fetched from it. */
     this.origin = origin || '';
+    // (a page that reads the pack from somewhere else than the app's address -- Anki's, from its add-on: its CSS's
+    // addresses turned to there; and what goes wrong on the way said, where the page has a log)
+    this.rebase = typeof rebase === 'function' ? rebase : null;
+    this.trouble = typeof trouble === 'function' ? trouble : () => {};
     /** Today's numbers in the panel's language, for her talk display's answers: { read, learned, cards }. */
     this.today = today || (async () => ({}));
     this.talk = null;
@@ -217,7 +221,8 @@ export class ThemePack {
     let state;
     try {
       state = await this.api(STATE, {});
-    } catch {
+    } catch (err) {
+      this.trouble(`the app was not asked which pack is on: ${err && err.message ? err.message : err}`);
       return;
     }
     if (mine !== this.asking) return;
@@ -230,12 +235,16 @@ export class ThemePack {
     let pack = {};
     try {
       const [c, p] = await Promise.all([
-        fetch(`${state.base}theme.css`).then((r) => (r.ok ? r.text() : '')),
+        fetch(`${state.base}theme.css`).then((r) => {
+          if (!r.ok) throw new Error(`its CSS: ${r.status}`);
+          return r.text();
+        }),
         fetch(`${state.base}pack.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
       ]);
       css = c;
       pack = p && typeof p === 'object' ? p : {};
-    } catch {
+    } catch (err) {
+      this.trouble(`the pack's files were not read from ${state.base}: ${err && err.message ? err.message : err}`);
       return;
     }
     if (mine !== this.asking) return;
@@ -251,7 +260,8 @@ export class ThemePack {
       this.sheet.id = 'pack-style';
     }
     // The pack's CSS kept to the card and the panel; with it, the one rule a pack's player stands for.
-    if (this.origin) css = css.split('url("/__sluka__/theme/').join(`url("${this.origin}/__sluka__/theme/`);
+    if (this.rebase) css = this.rebase(css, state);
+    else if (this.origin) css = css.split('url("/__sluka__/theme/').join(`url("${this.origin}/__sluka__/theme/`);
     const own = '.panel.n-playing::after { background-image: none !important; }\n'
       // (her figure drawn by this page, theme-pack.js: the CSS's own picture of her is not drawn under it)
       + '.panel.n-drawn { --n-body: none !important; }\n'

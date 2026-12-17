@@ -626,7 +626,9 @@ html, body {
 
 /* A game controller's mark on the panel's button it would press (bar.js padMarkMove), and its taller panel. */
 .panel button.pad-mark { outline: 2px solid rgb(var(--accent)); outline-offset: 1px; border-radius: 9px; }
-.panel.tall { height: var(--panel-max, 560px); }
+.panel.tall { height: var(--panel-room, var(--panel-max, 560px)); max-height: var(--panel-room, var(--panel-max, 560px)); }
+/* (a theme pack's large talk display: all the room beside the line, as before the panel was capped at half the screen) */
+.panel.n-big { max-height: var(--panel-room, var(--panel-max, 560px)); }
 
 /* ------------------------------------------------------------ Sluka's popup style (Settings → Appearance → Popup style)
 

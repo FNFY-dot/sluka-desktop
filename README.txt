@@ -38,15 +38,30 @@ New in 0.23.0 -- the custom themes update:
   and out, closing over her as she disappears.
 - A pack's own scripts are never run: Sluka Desktop plays all of it
   itself.
+- Settings -> Game controller, "mpv and the bar": Button names back
+  with Sluka 0.7.7 (PlayStation's among them; Sluka's own choice has
+  8BitDo and Xbox), and a row naming Sluka mode's pair -- View and Menu
+  together, the floating subtitles taking the controller.
 - Works with Sluka 0.7.7, as with 0.7.6 and the versions before it: its
   popup styles (its own and yours) on the panels over games, its page
   styles on its pages in the app, and Settings → Game controller's new
   look -- the app's "mpv and the bar" tab lists what Sluka's "With
   SlukaCC on" layout may do, and goes by the button names of the
   controller kind chosen there.  Desktop themes sits after Page style.
+- The word panel over games and Sluka Vision as compact as Sluka's own
+  popup: half the screen at most (its meanings scrolled within), and
+  scaled by Settings -> Appearance -> Word panel -> Size as Sluka scales
+  its popup (Petit x0.85 to Tres grand x1.3).  A controller's taller
+  panel and a theme pack's large talk display keep all the room.
 - Your page style (Sluka 0.7.7's Page style) where Sluka leaves it out:
   on the book, video and audio pages' shelves, and -- if you switch it
   on -- in Settings too.  Two switches under Desktop themes.  (7d.)
+- Sluka companion (Windows): a character of yours in the side panel,
+  above its buttons, in place of Sluka's icon -- her panel pack chosen
+  in Settings -> Appearance -> Sluka companion.  She stands there while
+  the panel is open, greets you, and is shoved off with it as it
+  closes; click her and she reacts.  Open and close the panel too fast
+  and she gets cross, then won't come out for a minute.  (7e.)
 
 New in 0.22.0:
 
@@ -363,7 +378,10 @@ with an 8BitDo Ultimate 2 in X-input mode.  The buttons do what Settings
 → Game controller's "mpv and the bar" tab says (Sluka Desktop's own
 layout, kept by the app); as it comes, by Xbox's names (the button's
 place, for any controller; with Sluka 0.7.7 on, the tab names them as
-Sluka's own "Controller" choice does):
+Sluka's own "Controller" choice does -- 8BitDo or Xbox -- unless Button
+names, shown with the tab, says Xbox, Nintendo or PlayStation; the
+tab's last row names Sluka mode's pair, View and Menu together, the
+floating subtitles taking the controller, section 6):
 
     D-pad → ←            the next or the previous new or learning word of
                          the line, in its small card (the panel, where
@@ -1536,11 +1554,16 @@ there -- its CSS in the popup after Sluka's own sheets (your popup style
 off under it while the pack is on), her figure, her poses and her talk
 display, today's numbers in the language read.  The popup opened on a
 word and its hover preview both have her played (the talk button only
-on the opened one).  The app's log says when a pack comes on in Anki.  The pack's pictures and voices come from Sluka Desktop itself
-(only a page of this computer's own may read them, Anki's), so it shows
-while the app runs; a pack put in or taken away shows on the next card.
-Restart Anki once after updating Sluka Desktop: the add-on carries the
-two scripts that play it.
+on the opened one).  Anki reads the pack from its own address, as it
+reads Sluka's files: the app links its packs into the add-on's folder
+(its theme folder; a copy, kept in step, where Anki cannot follow a
+link), since Anki's review screen may read nothing from another
+address.  Only where that is not there yet is it read from the app's
+own address.  The app's log says when a pack comes on in Anki and where
+from ("from the add-on"), and why, if it cannot.  A pack put in or
+taken away shows on the next card.  After updating Sluka Desktop: start
+it, then restart Anki once -- the add-on carries the scripts that play
+the pack, and lets Anki read its theme folder.
 
 
 
@@ -1567,6 +1590,68 @@ Sluka's own copy of your style is used, cleaned as Sluka cleans it;
 nothing of Sluka's changes, and the extension in a browser is as it was.
 Sluka Bars (sluka-bars-page.css) has a look of its own for Settings and
 for those pages.
+
+7e. Sluka companion (Windows)
+----------------------------
+
+A character of yours in the side panel, in the room above its buttons
+where Sluka's icon is.  Settings -> Appearance -> Sluka companion, after
+Desktop themes: choose her panel pack's folder, or the folder zipped
+(panel.json and her pictures, voices if she has any).  It is checked as
+a theme pack is -- names, sizes, pictures and sounds only, no scripts --
+copied into the app's data, and kept until you remove it.  "Show her in
+the side panel" switches her off and on; off, or without a pack, the
+panel has Sluka's icon as before.
+
+- Opened: she is there at once, standing, and says a greeting in her
+  bubble under her, typed out, with her voice if the line has one, in the language "Her lines in"
+  says (same card): any of the languages her pack has lines in -- not
+  only English and Japanese; a line without that language is said in
+  her pack's own.
+- Closed: her leave animation, and the panel's slide lasts as long as
+  it (0.26 to 0.6 s), slow at first and then faster: she reacts as the
+  panel starts to go, and is shoved off with it.  Her "leave" line's
+  voice (angry, "angryLeave"), if she has one, plays as she goes, and
+  cuts off whatever she was still saying.
+- While she types out a line: her talk animation, if she has one; her
+  idle animation the rest of the time (her blinks, in the pack Sluka
+  Desktop ships for her).
+- Clicked on her own pixels -- not the space round her: her interact
+  animation, held a moment (her "interactHold" looping, if she has one:
+  talking in the pose), then played back, and she stands as before;
+  a line of hers for it, if she has any.  Only while she is calm.
+- Her moods.  Toggled -- closed within a few seconds of opening (3 as
+  her pack comes) and opened again within a few seconds of closing (4)
+  -- she is back angry, her angry face and an angry line, and her own
+  angry leave.  An ordinary close, after the panel was open a while,
+  never crosses her.  Once more: she won't come out -- only her
+  bubble, from the panel's left side where her head would be, over
+  Sluka's icon, back in the room while she won't come out -- for a
+  minute, however often you look.  Opened after that minute, she is
+  herself again, with a line of forgiveness.  Opened again without a
+  quick toggle -- you stopped -- she is calm again, however cross she
+  was.  The seconds are her pack's ("rules").
+- Looked at in the open panel: every 90 seconds a line of hers, in turn
+  ("idle" lines; angry, "angryIdle").
+- Out-of-panel notifications (a second switch, under "Show her in the
+  side panel"; off at first): while the side panel is closed and Sluka's
+  window is in front, every 5 minutes her bubble comes out from the
+  panel's edge beside its handle -- a motivating line, then a taunting
+  one, in turn ("motivate", "taunt").  A motivating line may be kept for
+  when today's goal is not reached yet ("when": "goalUnmet"), when
+  nothing was done today ("notStarted") or once you have started
+  ("started"), as Sluka's own Home judges the day.  Clicked, it goes;
+  never while she sulks.
+
+Her pack: panel.json ("kind": "sluka-panel", "format": 1) -- her
+animations (idle; leave, talk, interact, interactHold as she has them), the angry
+mood's (idle, talk, leave), her lines (greetings, angry, sulk, forgive,
+interact, leave, angryLeave, idle, angryIdle, motivate, taunt; each
+in her pack's own language, with "texts" and "voices" for any others,
+by language code: "languages": ["en", "ja", "es"], the first her
+own; "textJa"/"voiceJa" of older packs are read as Japanese), the seconds of her
+moods, her bubble's colours -- and the pictures and sounds it names.
+Fields the app does not know are left out of the copy it keeps.
 
 8. Settings
 -----------
@@ -1674,6 +1759,24 @@ in forms the other cannot read.
 
 Tested on Linux, with the same code that runs on Windows:
 
+- Sluka companion (test_companion_page.py, test_companions.py,
+  test_deskcompanion_page.py): the side panel with a pack of coloured
+  frames, so what is drawn tells which animation plays -- an ordinary
+  close and open leaving her calm, a quick toggle crossing her; her in place
+  of Sluka's icon, her greeting typed, a click beside her doing nothing
+  and on her playing interact, held and back; closed, her leave with the
+  slide as long as it; opened again at once, angry, no click then, her
+  angry leave; once more, her bubble alone from the left, the same
+  within the cooldown, then forgiving; her lines in Japanese, or Spanish (any language of her pack), a line
+  without it in her own; calm again
+  after a while; her leave line's voice cutting off her greeting's, an
+  angry one when angry, stopped when the panel opens again; Sluka's icon
+  with her off or without a pack.  Her pack
+  put in from a folder and a zip, its panel.json kept with known fields
+  only, frames and voices that are not the pack's refused, a theme pack
+  told apart; her files served and nothing else; the card after Desktop
+  themes in the real Settings, its switch kept; no card but on Windows.
+
 - A pack in Anki's review screen (test_anki_theme_page.py, test_themes.py):
   a stand-in review screen served as Anki serves the add-on's folder,
   its bridge answered as the app answers, a popup made as Sluka's is (an
@@ -1683,7 +1786,12 @@ Tested on Linux, with the same code that runs on Windows:
   and a pose played frame by frame, from the app's own address; her talk
   display with today's numbers from Sluka's day records; what the pack's
   code put in the popup back after Sluka makes it anew; the hover preview
-  hers by the CSS; the pack taken away, all as it was.  The pictures
+  hers by the CSS; the pack taken away, all as it was.  Read from Anki's own
+  address, the add-on's theme folder, with nothing to be had from the
+  app's: its CSS's pictures there, her figure drawn, the talk button,
+  the log saying "from the add-on" and no trouble; the app's packs
+  linked into the add-on (copied, and kept in step, for a Flatpak), a
+  pack put in there at once.  The pictures
   readable by a page of this computer's own, no other site's.  Not
   tried: a real Anki.
 

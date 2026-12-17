@@ -151,3 +151,28 @@ def test_the_page_style_on_the_book_page(served):
     page.evaluate("() => chrome.storage.local.set({ slukaDesktopPageStyle: { settings: false, libraries: true } })")
     page.wait_for_function(f"() => ({MEDIA})() === 'all'", timeout=12000)
     assert not errors, errors
+
+
+def test_the_switches_when_slukas_page_style_card_comes_in_later(served):
+    """Desktop themes placed while Sluka's page is still being drawn, before its Page style card is there: once that card
+    is, Desktop themes moves after it and gets the two switches (they were missing for a user whose Sluka drew it late)."""
+    server, page, errors = served
+    page.evaluate("() => { location.hash = '#settings/appearance'; }")
+    page.wait_for_selector("#desktopThemesCard #deskPageSettings", state="attached", timeout=20000)
+    page.evaluate("""() => {
+      globalThis.__page = document.getElementById('pageStyleCard');
+      globalThis.__page.remove();
+      document.getElementById('desktopThemesCard').remove();
+      globalThis.__slukaDeskThemes = false;
+      const s = document.createElement('script');
+      s.src = '/__sluka__/deskthemes.js?again';
+      document.head.append(s);
+    }""")
+    page.wait_for_selector("#desktopThemesCard", state="attached", timeout=10000)
+    assert page.evaluate("() => document.getElementById('popupStyleCard').nextElementSibling.id") == "desktopThemesCard"
+    assert page.locator("#desktopThemesCard .desk-page-style").count() == 0
+    page.evaluate("() => document.getElementById('popupStyleCard').after(globalThis.__page)")
+    page.wait_for_selector("#desktopThemesCard #deskPageSettings", state="attached", timeout=10000)
+    assert page.evaluate("() => document.getElementById('pageStyleCard').nextElementSibling.id") == "desktopThemesCard"
+    assert page.locator("#desktopThemesCard .desk-page-style").count() == 1
+    assert not errors, errors
